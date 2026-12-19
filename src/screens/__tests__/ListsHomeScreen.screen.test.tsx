@@ -40,6 +40,8 @@ import { resetToBaseStrings, setLocaleStrings, t } from '../../i18n';
 import { LOCALES } from '../../i18n/locales';
 
 beforeEach(() => {
+  // Keep the picker's idle row batches on the same clock as userEvent.
+  jest.useFakeTimers();
   resetToBaseStrings();
   useListsStore.setState({ lists: [], photos: new Map(), hydrated: true });
   useAccountStore.setState({ history: [], hydrated: true });
@@ -115,6 +117,7 @@ test('Add items opens the picker directly and applies learned aisles to suggesti
   expect(close).toHaveBeenCalledTimes(1);
 });
 afterEach(() => {
+  jest.useRealTimers();
   resetToBaseStrings();
   useListsStore.setState({ lists: [], photos: new Map(), hydrated: true });
 });

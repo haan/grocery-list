@@ -1,6 +1,7 @@
 import React from 'react';
 import { BackHandler } from 'react-native';
 import { act, render, screen, fireEvent, userEvent } from '@testing-library/react-native';
+import type { TestInstance } from 'test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 jest.mock('expo-haptics', () => ({
   selectionAsync: () => Promise.resolve(),
@@ -44,6 +45,13 @@ const search = () => screen.getByLabelText('Search items');
 const press = async (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 const chooseAisle = async (name: string) => { await press('Aisle'); await press(name); };
 const type = async (label: string, value: string) => fireEvent.changeText(screen.getByLabelText(label), value);
+async function requestModalClose(content: TestInstance) {
+  // Android delivers requestClose directly to the modal, never to its children.
+  let modal: TestInstance | null = content;
+  while (modal && modal.type !== 'Modal') modal = modal.parent;
+  if (!modal) throw new Error('Expected content inside a Modal');
+  await fireEvent(modal, 'requestClose');
+}
 async function setup() {
   const onClose = jest.fn();
   await render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 412, height: 915 }, insets: { top: 24, bottom: 24, left: 0, right: 0 } }}>
@@ -178,7 +186,7 @@ test('aisle chooser marks the current aisle and dismissal preserves the form dra
   expect(screen.getByLabelText('Note').props.value).toBe('Keep this note');
   await press('Aisle'); await fireEvent.press(screen.getByTestId('itemEditorDismiss'));
   expect(screen.getByLabelText('Item').props.value).toBe('Plastiktut');
-  await press('Aisle'); await fireEvent(screen.getByRole('header', { name: 'Choose aisle' }), 'requestClose');
+  await press('Aisle'); await requestModalClose(screen.getByRole('header', { name: 'Choose aisle' }));
   expect(screen.getByLabelText('Note').props.value).toBe('Keep this note');
   expect(list().items).toEqual([]);
   await chooseAisle('Aneres'); await press('Add item');
@@ -235,7 +243,7 @@ test('checked item remains checked until Add item confirms re-addition', async (
 test('Android Back discards fields and aisles; empty Enter only dismisses keyboard', async () => {
   const { onClose } = await setup(); await fireEvent(search(), 'submitEditing'); expect(onClose).not.toHaveBeenCalled();
   await type('Search items', 'Plastiktut'); await press('Add “Plastiktut”…');
-  await fireEvent(screen.getByLabelText('Item'), 'requestClose');
+  await requestModalClose(screen.getByLabelText('Item'));
   expect(list().items).toEqual([]); expect(search()).toBeTruthy(); expect(onClose).not.toHaveBeenCalled();
 });
 

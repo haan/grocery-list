@@ -22,33 +22,34 @@
     "build:production": "npx eas-cli@27.5.0 build --platform android --profile production"
   },
   "dependencies": {
-    "@noble/curves": "^2.2.0",
-    "@noble/hashes": "^2.2.0",
+    "@noble/curves": "^2.5.1",
+    "@noble/hashes": "^2.5.1",
     "@react-native-async-storage/async-storage": "2.2.0",
-    "@react-navigation/native": "^7.2.4",
-    "@react-navigation/native-stack": "^7.15.1",
-    "expo": "~57.0.32",
+    "@react-navigation/native": "^7.5.4",
+    "@react-navigation/native-stack": "^7.21.3",
+    "expo": "~57.0.34",
     "expo-application": "~57.0.3",
+    "expo-asset": "~57.0.22",
     "expo-camera": "~57.0.6",
-    "expo-dev-client": "~57.0.21",
+    "expo-dev-client": "~57.0.22",
     "expo-device": "~57.0.2",
     "expo-file-system": "~57.0.4",
     "expo-font": "~57.0.1",
     "expo-haptics": "~57.0.3",
     "expo-image-manipulator": "~57.0.22",
     "expo-localization": "~57.0.2",
-    "expo-splash-screen": "~57.0.11",
-    "expo-sqlite": "~57.0.4",
+    "expo-splash-screen": "~57.0.12",
+    "expo-sqlite": "~57.0.7",
     "expo-status-bar": "~57.0.1",
     "expo-system-ui": "~57.0.4",
-    "expo-updates": "~57.0.27",
-    "lucide-react-native": "1.16.0",
+    "expo-updates": "~57.0.29",
+    "lucide-react-native": "1.94.0",
     "react": "19.2.3",
     "react-native": "0.86.3",
     "react-native-draggable-flatlist": "4.0.3",
     "react-native-gesture-handler": "~2.32.0",
     "react-native-get-random-values": "~1.11.0",
-    "react-native-qrcode-svg": "^6.3.21",
+    "react-native-qrcode-svg": "^6.3.59",
     "react-native-reanimated": "4.5.1",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
@@ -56,27 +57,31 @@
     "react-native-worklets": "0.10.1",
     "tweetnacl": "^1.0.3",
     "tweetnacl-util": "^0.15.1",
-    "zustand": "^5.0.13"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@react-native/jest-preset": "0.86.3",
-    "@testing-library/react-native": "^14.0.1",
+    "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.2.10",
-    "@types/react-test-renderer": "^19.1.0",
+    "@types/react-test-renderer": "^19.3.1",
     "fast-check": "^3.23.0",
+    "glob": "file:./qa/jest-glob",
     "jest": "^29.7.0",
     "jest-expo": "~57.0.6",
     "sax": "1.6.1",
-    "test-renderer": "^1.2.0",
+    "test-renderer": "~1.2.0",
     "typescript": "~6.0.3"
   },
   "private": true,
   "jest": {
     "preset": "jest-expo/android",
     "transformIgnorePatterns": [
-      "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg))"
+      "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg|css-what/))"
     ],
+    "moduleNameMapper": {
+      "^lucide-react-native$": "<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js"
+    },
     "reporters": [
       "default"
     ],
@@ -86,6 +91,13 @@
     "testTimeout": 30000
   },
   "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.8"
+    },
+    "css-select": {
+      "css-what": "^8.1.0"
+    },
+    "glob@7": "$glob",
     "xcode": {
       "uuid": "^11.1.1"
     },

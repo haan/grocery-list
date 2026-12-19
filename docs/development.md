@@ -229,6 +229,21 @@ npx expo-doctor@latest
 
 The Checks workflow runs Android-only configuration checks, fuzz-harness self-tests, TypeScript, and the Jest Android suite on main pushes and pull requests. It can also be run manually. There are no scheduled builds or device-emulator jobs. Fuzz artifacts go to ignored tmp/; useful minimized regression JSON stays tracked under qa/regressions.
 
+### Dependency updates on SDK 57
+
+Run `npm audit`, `npm outdated` and `npm ls --all` after a clean `npm ci`.
+Check Expo's recommended versions before changing the React or native package
+pins. Keep `test-renderer` on 1.2.x while using React 19.2. The 1.3.x renderer
+pulls in a reconciler that requires React 19.3. Declare `expo-asset` directly
+so `expo-font` can resolve it even when npm nests Expo's dependencies.
+
+The overrides for Expo fingerprinting and SVG selectors select patched
+`minimatch` and `css-what` versions. Jest 29 and `test-exclude` still use
+the old `glob` API. [The test adapter](../qa/jest-glob/index.cjs) provides
+their synchronous and callback interfaces using the patched package aliased
+as `glob-modern`. Remove the adapter, its development dependency and the
+`glob@7` override together when the test tools stop requesting version 7.
+
 ## Item-details workflow
 
 Add items opens an alphabetical browser of the entire catalog and personal
