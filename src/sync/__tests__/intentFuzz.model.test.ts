@@ -49,7 +49,7 @@ jest.mock('../../store/db', () => ({
   setSyncMeta: jest.fn(async () => {}),
 }));
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { runIntentFuzz } from '../../../qa/intent-fuzz/harness';
 import { replayRegressions } from '../../../qa/intent-fuzz/replay';
 
@@ -421,17 +421,17 @@ function atQuiescence(s: { model: Model; real: Real }): void {
  *  fixture's exact seed+path by `replayRegressions`. Must mirror runIntentFuzz's
  *  internal build (same commands, same maxCommands default 60, same setup +
  *  atQuiescence). */
-export function buildListSyncProperty(): fc.IPropertyWithHooks<unknown> {
+export function buildListSyncProperty() {
   return fc.property(fc.commands(commands, { maxCommands: 60 }), (cmds) => {
     const s = setup();
     fc.modelRun(() => ({ model: s.model, real: s.real }), cmds);
     atQuiescence(s);
-  }) as unknown as fc.IPropertyWithHooks<unknown>;
+  });
 }
 
 describe('grocery shared-list — intent fuzzer (fast-check model port)', () => {
   it('user intent survives randomized household stories', () => {
-    runIntentFuzz<Model, Real>({ app: APP, model: MODEL, commands, setup, atQuiescence });
+    return runIntentFuzz<Model, Real>({ app: APP, model: MODEL, commands, setup, atQuiescence });
   });
 });
 

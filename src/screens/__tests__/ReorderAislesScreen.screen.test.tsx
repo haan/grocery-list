@@ -88,8 +88,14 @@ async function renderScreen(navigation = nav()) {
   return { navigation };
 }
 
-beforeEach(() => seedList());
-afterEach(() => resetStore());
+beforeEach(() => {
+  jest.useFakeTimers();
+  seedList();
+});
+afterEach(() => {
+  jest.useRealTimers();
+  resetStore();
+});
 
 test('adds an aisle without an item, deduplicates names, and shows live updates', async () => {
   const user = userEvent.setup();

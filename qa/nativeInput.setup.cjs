@@ -1,4 +1,4 @@
-// RN 0.86 exposes TextInput.setSelection, but its Jest preset omits this command.
+// React Native exposes TextInput.setSelection, but its Jest preset omits this command.
 // Mock only the native boundary; prompt selection timing stays real in tests.
 const { TextInput } = require('react-native');
 // Native locale settings are deterministic in tests; individual locale tests

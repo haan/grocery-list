@@ -1,4 +1,5 @@
 import React from 'react';
+import { Animated, FlatList, StyleSheet } from 'react-native';
 import { render, fireEvent, userEvent, act } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ItemPicker from '../ItemPicker';
@@ -29,6 +30,7 @@ jest.mock('../../store/db', () => ({
 // after a test ends (crashes teardown). Real focus is a native no-op here.
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => {
+  jest.restoreAllMocks();
   jest.useRealTimers();
   useAccountStore.setState({ history: [], });
 });
@@ -58,6 +60,52 @@ test('tapping an item row requests details', async () => {
   await fireEvent.changeText(searchBox(), 'ape');
   await fireEvent.press(getByLabelText('Äppel'));
   expect(onAdd).toHaveBeenCalledWith('Äppel', expect.anything(), expect.any(Function));
+});
+
+test('selecting keeps the query until a successful save clears it', async () => {
+  const { onAdd, searchBox, getByLabelText } = await renderPicker();
+  await fireEvent.changeText(searchBox(), 'ape');
+  await fireEvent.press(getByLabelText('Äppel'));
+  expect(onAdd).toHaveBeenCalledWith('Äppel', expect.anything(), expect.any(Function));
+  expect(searchBox().props.value).toBe('ape');
+  await act(() => onAdd.mock.calls[0][2](true));
+  expect(searchBox().props.value).toBe('');
+});
+
+test('scroll hint follows the visible letter and scroll position, then fades after stopping', async () => {
+  const animation = jest.spyOn(Animated, 'timing');
+  // The host renderer doesn't calculate which list rows are in the viewport.
+  const renderList = jest.spyOn(FlatList.prototype, 'render');
+  const { getByTestId } = await renderPicker();
+  const list = () => (renderList.mock.contexts.at(-1) as FlatList<unknown>).props;
+  const renderItem = list().renderItem;
+  const showRow = (item: object) => act(() => list().onViewableItemsChanged!({
+    changed: [], viewableItems: [{ isViewable: true, index: 0, key: 'row', item }],
+  }));
+  const hint = () => getByTestId('alphabetScrollHint', { includeHiddenElements: true });
+  const browser = getByTestId('suggestionBrowser');
+  const event = { nativeEvent: {
+    contentOffset: { x: 0, y: 500 }, contentSize: { width: 412, height: 1500 },
+    layoutMeasurement: { width: 412, height: 500 },
+  } };
+  await showRow({ t: 'item', letter: 'M' });
+  expect(hint()).toHaveTextContent('M');
+  expect(animation).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ toValue: 0 }));
+  await fireEvent(browser, 'scrollBeginDrag', event);
+  await act(() => jest.advanceTimersByTime(150));
+  expect(animation).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ toValue: 1 }));
+  await fireEvent.scroll(browser, event);
+  expect(list().renderItem).toBe(renderItem);
+  // The host renderer samples animated styles on the next render.
+  await showRow({ t: 'header', label: 'S' });
+  expect(hint()).toHaveTextContent('S');
+  const position = StyleSheet.flatten(hint().props.style).transform[0].translateY;
+  expect(position).toBeGreaterThan(12);
+  expect(position).toBeLessThan(448);
+  await fireEvent(browser, 'momentumScrollEnd', event);
+  await act(() => jest.advanceTimersByTime(500));
+  await act(() => jest.advanceTimersByTime(150));
+  expect(animation).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ toValue: 0 }));
 });
 
 test('starts with a screenful and queues the entire catalog without scrolling', async () => {

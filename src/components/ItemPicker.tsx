@@ -4,11 +4,12 @@ import {
   Text,
   Pressable,
   TextInput,
+  type TextInputInstance,
   FlatList,
   StyleSheet,
   Keyboard,
   Animated,
-  type ViewToken,
+  type FlatListProps,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Search, Pencil, Check, X } from 'lucide-react-native';
@@ -75,7 +76,7 @@ function ItemPicker({
   const s = useMemo(() => makeStyles(c), [c]);
   const prompt = usePrompt();
   const openPrompt = prompt.open;
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const browseRef = useRef<FlatList<SheetRow>>(null);
   const filteredRef = useRef<FlatList<SheetRow>>(null);
   const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -92,8 +93,8 @@ function ItemPicker({
   const hideHintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reducedMotion = useReducedMotion();
   const viewability = useRef({ itemVisiblePercentThreshold: 1 }).current;
-  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken<SheetRow>[] }) => {
-    const row = viewableItems.find(token => token.isViewable)?.item;
+  const onViewableItemsChanged = useCallback<NonNullable<FlatListProps<SheetRow>['onViewableItemsChanged']>>(({ viewableItems }) => {
+    const row: SheetRow | undefined = viewableItems.find(token => token.isViewable)?.item;
     if (row) setScrollLetter(row.t === 'header' ? row.label : row.letter);
   }, []);
   const showScrollHint = useCallback(() => {
@@ -293,7 +294,7 @@ function ItemPicker({
         initialNumToRender={data.length}
         maxToRenderPerBatch={Math.max(1, data.length)}
         removeClippedSubviews={false}
-        ListFooterComponent={loading ? <Text style={s.loadingFooter}>{t('detail.preparingSuggestions')}</Text> : null}
+        ListFooterComponent={loading ? <Text style={s.loadingFooter}>{t('detail.preparingSuggestions')}</Text> : undefined}
         ListEmptyComponent={<View style={s.emptyState}>
           <View style={s.emptyIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Search size={28} color={c.fgMuted} strokeWidth={1.5} />

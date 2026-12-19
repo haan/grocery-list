@@ -7,7 +7,7 @@
 - Expo project: `80882728-1f01-40c5-b4aa-56fcfa53f928`.
 - Variant configuration: `app.config.js` overlays the shared `app.json` base.
 - Default local variant: `development`; EAS profiles set `APP_VARIANT` explicitly.
-- Expo SDK 57; Node 26.12.1; npm 11.20.0; EAS CLI 27.5.0.
+- Expo SDK 58, Node 26.12.1, npm 11.20.0 and EAS CLI 27.5.0.
 
 | | Development | Everyday |
 |---|---|---|
@@ -229,20 +229,23 @@ npx expo-doctor@latest
 
 The Checks workflow runs Android-only configuration checks, fuzz-harness self-tests, TypeScript, and the Jest Android suite on main pushes and pull requests. It can also be run manually. There are no scheduled builds or device-emulator jobs. Fuzz artifacts go to ignored tmp/; useful minimized regression JSON stays tracked under qa/regressions.
 
-### Dependency updates on SDK 57
+### Dependency updates on SDK 58
 
 Run `npm audit`, `npm outdated` and `npm ls --all` after a clean `npm ci`.
 Check Expo's recommended versions before changing the React or native package
-pins. Keep `test-renderer` on 1.2.x while using React 19.2. The 1.3.x renderer
-pulls in a reconciler that requires React 19.3. Declare `expo-asset` directly
-so `expo-font` can resolve it even when npm nests Expo's dependencies.
+pins. SDK 58 uses React Native 0.88, React 19.3 and TypeScript 6. The translation
+checks use the TypeScript 6 compiler API. Jest 30 runs with the Android preset
+from `jest-expo`. The npm overrides keep SVG parsing, Expo fingerprinting and
+Jest coverage on patched versions of `css-what`, `minimatch` and `glob`.
 
-The overrides for Expo fingerprinting and SVG selectors select patched
-`minimatch` and `css-what` versions. Jest 29 and `test-exclude` still use
-the old `glob` API. [The test adapter](../qa/jest-glob/index.cjs) provides
-their synchronous and callback interfaces using the patched package aliased
-as `glob-modern`. Remove the adapter, its development dependency and the
-`glob@7` override together when the test tools stop requesting version 7.
+The install step applies a [drag-and-drop compatibility patch](../patches/react-native-draggable-flatlist+4.0.3.patch).
+React Native removed `InteractionManager`, so the list now resets its drag
+state on the next animation frame. When upgrading the library, check whether
+the upstream fix makes the patch unnecessary. Test moving an aisle twice,
+adding and removing one, and reopening the screen after a cold start.
+
+Install fresh Dev and everyday APKs for the SDK 58 runtime. An SDK 57
+binary cannot receive this migration via an over-the-air update.
 
 ## Item-details workflow
 

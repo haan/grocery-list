@@ -1,19 +1,20 @@
 const fs = require('node:fs');
-const sax = require('sax');
+const { Readable } = require('node:stream');
+const { SAXStream } = require('sax');
 const descendants = (node, tag) => node.children.flatMap(c => [...(c.tag === tag ? [c] : []), ...descendants(c, tag)]);
 const value = node => (node?.text || '').trim();
 async function readLod(path) {
   const entries = [];
-  const parser = sax.createStream(true);
-  let stack = [];
-  parser.on('opentag', n => {
+  const parser = new SAXStream(true);
+  const stack = [];
+  parser.onopentag = n => {
     if (n.name !== 'entry' && !stack.length) return;
     const node = { tag: n.name, attrs: n.attributes, children: [], text: '' };
     if (stack.length) stack.at(-1).children.push(node);
     stack.push(node);
-  });
-  parser.on('text', text => { if (stack.length) stack.at(-1).text += text; });
-  parser.on('closetag', () => {
+  };
+  parser.ontext = text => { if (stack.length) stack.at(-1).text += text; };
+  parser.onclosetag = () => {
     if (!stack.length) return;
     const n = stack.pop();
     if (n.tag !== 'entry') return;
@@ -33,8 +34,8 @@ async function readLod(path) {
         }])),
       })),
     });
-  });
-  await new Promise((resolve, reject) => { parser.on('end', resolve); parser.on('error', reject); fs.createReadStream(path).on('error', reject).pipe(parser); });
+  };
+  await Readable.toWeb(fs.createReadStream(path)).pipeTo(parser);
   return entries;
 }
 module.exports = { readLod };

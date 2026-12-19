@@ -27,8 +27,8 @@ npm ci
 npm run dev
 ```
 
-The app uses **Expo SDK 57**. When changing Expo integration code, read
-<https://docs.expo.dev/versions/v57.0.0/> and check `package.json` before applying
+The app uses **Expo SDK 58**. When changing Expo integration code, read
+<https://docs.expo.dev/versions/v58.0.0/> and check `package.json` before applying
 advice for another SDK.
 
 Development uses the custom **Grocery List Dev** APK and Metro on a physical

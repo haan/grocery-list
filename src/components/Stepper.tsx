@@ -13,7 +13,7 @@
  */
 
 import React, { useCallback, useRef } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, TextInput, type TextInputInstance, Pressable, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Minus, Plus } from 'lucide-react-native';
 import { t } from '../i18n';
@@ -50,7 +50,7 @@ export function Stepper({
 }: Props) {
   const { c } = useTheme();
   const s = makeStyles(c);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
 
   const tap = useCallback(() => {
     Haptics.selectionAsync().catch(() => {});

@@ -1,6 +1,6 @@
 # Architecture
 
-Grocery List is an Android-only Expo SDK 57 / React Native app. Zustand stores
+Grocery List is an Android-only Expo SDK 58 / React Native app. Zustand stores
 hold the working state, SQLite persists it, and encrypted snapshots over public
 Nostr relays synchronize a shared list. Shopping works offline; there is no
 application server or user account.

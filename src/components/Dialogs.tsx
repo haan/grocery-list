@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { Modal, View, Text, Pressable, TextInput, KeyboardAvoidingView, ScrollView } from 'react-native';
+import { Modal, View, Text, Pressable, TextInput, type TextInputInstance, KeyboardAvoidingView, ScrollView } from 'react-native';
 import { useTheme } from '../theme';
 import { Trash2 } from 'lucide-react-native';
 import { t } from '../i18n';
@@ -105,7 +105,7 @@ export function usePrompt(): {
   const { c } = useTheme();
   const s = makeStyles(c);
   const reduced = useReducedMotion();
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const selectInitialText = useRef(false);
   const [state, setState] = useState<PromptState>({
     visible: false,

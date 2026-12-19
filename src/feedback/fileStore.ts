@@ -20,7 +20,7 @@ export async function writeText(uri: string, text: string): Promise<string | nul
     } catch {
       /* may already exist */
     }
-    f.write(text);
+    await f.write(text);
     return f.uri || uri;
   } catch {
     /* IO failed — best effort */
@@ -33,7 +33,7 @@ export async function readText(uri: string): Promise<string | null> {
   try {
     const f = new File(uri);
     if (f.exists === false) return null;
-    return f.text();
+    return await f.text();
   } catch {
     /* missing or unreadable */
   }

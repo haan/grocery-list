@@ -79,7 +79,7 @@ export default function App() {
 
   // Pairing via a tapped share link: join the shared list, open it.
   useEffect(() => {
-    const handle = (url: string | null) => {
+    const handle = (url: string | null | undefined) => {
       const secret = url ? parseShareLink(url) : null;
       if (!secret) return;
       queuedLink.current = secret;

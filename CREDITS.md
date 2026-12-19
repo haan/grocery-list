@@ -2,19 +2,19 @@
 
 Grocery List is built on the work of these open-source projects.
 
-- **React Native** `0.86.3` (MIT): https://reactnative.dev/
-- **Expo** `57.0.34` (MIT): https://github.com/expo/expo/tree/main/packages/expo
-- **Expo Asset** `57.0.22` (MIT): https://docs.expo.dev/versions/v57.0.0/sdk/asset/
+- **React Native** `0.88.2` (MIT): https://reactnative.dev/
+- **Expo** `58.1.4` (MIT): https://github.com/expo/expo/tree/main/packages/expo
+- **Expo Asset** `58.0.21` (MIT): https://docs.expo.dev/versions/v58.0.0/sdk/asset/
 - **React Navigation** `7.5.4` (MIT): https://reactnavigation.org
 - **Zustand** `5.1.0` (MIT): https://github.com/pmndrs/zustand
-- **Expo SQLite** `57.0.7` (MIT): https://docs.expo.dev/versions/latest/sdk/sqlite/
-- **Reanimated** `4.5.1` (MIT): https://docs.swmansion.com/react-native-reanimated
+- **Expo SQLite** `58.0.19` (MIT): https://docs.expo.dev/versions/latest/sdk/sqlite/
+- **Reanimated** `4.7.1` (MIT): https://docs.swmansion.com/react-native-reanimated
 - **React Native Draggable FlatList** `4.0.3` (MIT): https://github.com/computerjazz/react-native-draggable-flatlist
-- **react-native-svg** `15.15.4` (MIT): https://github.com/react-native-community/react-native-svg
+- **react-native-svg** `15.16.0` (MIT): https://github.com/react-native-community/react-native-svg
 - **react-native-qrcode-svg** `6.3.59` (MIT): https://github.com/Expensify/react-native-qrcode-svg#readme
-- **Expo Camera** `57.0.6` (MIT): https://docs.expo.dev/versions/latest/sdk/camera/
-- **Expo ImageManipulator** `57.0.23` (MIT): https://docs.expo.dev/versions/v57.0.0/sdk/imagemanipulator/
-- **Expo Localization** `57.0.2` (MIT): https://docs.expo.dev/versions/v57.0.0/sdk/localization/
+- **Expo Camera** `58.0.15` (MIT): https://docs.expo.dev/versions/latest/sdk/camera/
+- **Expo ImageManipulator** `58.0.16` (MIT): https://docs.expo.dev/versions/v58.0.0/sdk/imagemanipulator/
+- **Expo Localization** `58.0.5` (MIT): https://docs.expo.dev/versions/v58.0.0/sdk/localization/
 - **rtl-detect** `1.1.2` (BSD-3-Clause): https://github.com/shadiabuhilal/rtl-detect
 - **Noble Curves** `2.5.1` (MIT): https://paulmillr.com/noble/
 - **Noble Hashes** `2.5.1` (MIT): https://paulmillr.com/noble/

@@ -21,7 +21,7 @@
  * `describe`/`it` are ambient Jest globals (@types/jest).
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 interface ReplayCore {
   listRegressions(appRoot?: string): Array<{
@@ -32,7 +32,7 @@ interface ReplayCore {
 const core = require('./harnessCore.cjs') as ReplayCore;
 
 /** A model's property builder — returns the property the live fuzzer runs. */
-export type PropertyBuilder = () => fc.IPropertyWithHooks<unknown>;
+export type PropertyBuilder = () => fc.Property<unknown>;
 
 export interface ReplayConfig {
   /** model key -> the SAME property builder the live fuzzer uses. */
@@ -80,7 +80,7 @@ export function replayRegressions(config: ReplayConfig): void {
 
       it(`replays ${label}`, () => {
         // Re-run the EXACT minimized failing case. Throws if the bug regressed.
-        fc.assert(build(), { seed: reg.seed as number, path: reg.path as string, numRuns: 1, endOnFailure: true });
+        return fc.assert(build(), { seed: reg.seed as number, path: reg.path as string, numRuns: 1, endOnFailure: true });
       });
     }
   });

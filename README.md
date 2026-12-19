@@ -63,7 +63,7 @@ project identity.
 ## Develop on a physical Android phone
 
 Use Node **26.12.1** (see [.nvmrc](.nvmrc)) and npm **11.20.0**. The project uses
-**Expo SDK 57**.
+**Expo SDK 58**.
 
 ```sh
 npm ci

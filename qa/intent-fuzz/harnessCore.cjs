@@ -106,8 +106,8 @@ function advisorySignature(file, fullName, assertion) {
 }
 
 /**
- * The shrunk fast-check counterexample, normalized. fast-check's `fc.check`
- * returns a details object; the shape we depend on is { failed, seed,
+ * The shrunk fast-check counterexample, normalized. The completion hook
+ * receives a details object with { failed, seed,
  * counterexamplePath, counterexample }. Throws (with a plain reason) if a
  * caller hands us something that is not a real, minimized failure — that guards
  * the crystallization path against writing an empty/garbage fixture.
@@ -243,7 +243,7 @@ function listRegressions(appRoot) {
 }
 
 /**
- * THE FAILURE PATH, defined once. Given a fast-check `fc.check` details object
+ * THE FAILURE PATH, defined once. Given a fast-check run details object
  * for a FAILING run, crystallize it: minimal-story fixture + intake line +
  * fuzz-log line. Returns { regressionFile } (or throws only if the shape is
  * invalid — a real failure always has a shrunk counterexample).

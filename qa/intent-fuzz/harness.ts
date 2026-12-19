@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 // Runtime-only bridge to the pure core (see file header — keeps this module
 // tsc-clean and node-free while reusing one source for the fs/seed logic).
@@ -56,7 +56,7 @@ export interface IntentFuzzConfig<Model extends object, Real extends object> {
  * Run the intent fuzzer. Call this from a Jest test:
  *
  *   it('user intent survives randomized stories', () => {
- *     runIntentFuzz({ app: 'grocery-list', model: 'list', commands, setup });
+ *     return runIntentFuzz({ app: 'grocery-list', model: 'list', commands, setup });
  *   });
  *
  * Smoke by default (numRuns 50 — the blocking PR gate stays cheap); the nightly
@@ -65,11 +65,15 @@ export interface IntentFuzzConfig<Model extends object, Real extends object> {
  * logs the seed, and throws — so the failure is red, checked-in, and replayable
  * in one motion.
  */
-export function runIntentFuzz<Model extends object, Real extends object>(
+export async function runIntentFuzz<Model extends object, Real extends object>(
   config: IntentFuzzConfig<Model, Real>
-): void {
-  const env = (typeof process !== 'undefined' && process.env) || {};
+): Promise<void> {
+  const env: Record<string, string | undefined> = typeof process !== 'undefined' ? process.env : {};
   const numRuns = config.numRuns ?? core.resolveRuns(env);
+  const requestedSeed = config.seed ?? (env.FUZZ_SEED?.trim() ? Number(env.FUZZ_SEED) : undefined);
+  if (requestedSeed !== undefined && !Number.isSafeInteger(requestedSeed)) {
+    throw new Error('FUZZ_SEED must be an integer');
+  }
   const profile = core.resolveProfile(env);
   const maxCommands = config.maxCommands ?? 60;
 
@@ -83,11 +87,16 @@ export function runIntentFuzz<Model extends object, Real extends object>(
     }
   );
 
-  // fc.check returns details rather than throwing — so we own the seed logging
-  // and the crystallization instead of parsing a formatted error string.
-  const runOpts: { numRuns: number; seed?: number } = { numRuns };
-  if (config.seed != null) runOpts.seed = config.seed;
-  const details = fc.check(property, runOpts);
+  // fast-check 5 reports the final shrunk case through its async plugin API.
+  // Keep the existing seed ledger and failure writer in charge of reporting.
+  let details: fc.RunDetails<[Iterable<fc.Command<Model, Real>>]> | undefined;
+  await fc.assert(property, {
+    numRuns,
+    seed: requestedSeed,
+    noDefaultPlugins: true,
+    plugins: [() => ({ onAllRunsComplete: result => { details = result; } })],
+  });
+  if (!details) throw new Error('fast-check completed without reporting the run');
 
   const seed = details.seed;
   if (!details.failed) {
