@@ -1,0 +1,196 @@
+diff --git a/node_modules/react-native-draggable-flatlist/src/components/CellRendererComponent.tsx b/node_modules/react-native-draggable-flatlist/src/components/CellRendererComponent.tsx
+--- a/node_modules/react-native-draggable-flatlist/src/components/CellRendererComponent.tsx
++++ b/node_modules/react-native-draggable-flatlist/src/components/CellRendererComponent.tsx
+@@ -67,7 +67,7 @@ function CellRendererComponent<T>(props: Props<T>) {
+     return {
+       transform: [horizontalAnim.value ? { translateX: t } : { translateY: t }],
+     };
+-  }, [translate, activeKey]);
++  });
+
+   const updateCellMeasurements = useStableCallback(() => {
+     const onSuccess: MeasureLayoutOnSuccessCallback = (x, y, w, h) => {
+diff --git a/node_modules/react-native-draggable-flatlist/src/components/DraggableFlatList.tsx b/node_modules/react-native-draggable-flatlist/src/components/DraggableFlatList.tsx
+--- a/node_modules/react-native-draggable-flatlist/src/components/DraggableFlatList.tsx
++++ b/node_modules/react-native-draggable-flatlist/src/components/DraggableFlatList.tsx
+@@ -253,8 +253,7 @@ function DraggableFlatListInner<T>(props: DraggableFlatListProps<T>) {
+           });
+         }
+       }
+-    },
+-    [isTouchActiveNative, onDragEnd, onRelease]
++    }
+   );
+
+   useAnimatedReaction(
+@@ -265,8 +264,7 @@ function DraggableFlatListInner<T>(props: DraggableFlatListProps<T>) {
+       if (prev !== null && cur !== prev && cur >= 0 && prev >= 0) {
+         runOnJS(onPlaceholderIndexChange)(cur);
+       }
+-    },
+-    [spacerIndexAnim]
++    }
+   );
+
+   const gestureDisabled = useSharedValue(false);
+@@ -344,8 +342,7 @@ function DraggableFlatListInner<T>(props: DraggableFlatListProps<T>) {
+           : evt.contentOffset.y;
+         runOnJS(onScroll)(scrollOffset.value);
+       },
+-    },
+-    [horizontalAnim]
++    }
+   );
+
+   useAutoScroll();
+diff --git a/node_modules/react-native-draggable-flatlist/src/context/animatedValueContext.tsx b/node_modules/react-native-draggable-flatlist/src/context/animatedValueContext.tsx
+--- a/node_modules/react-native-draggable-flatlist/src/context/animatedValueContext.tsx
++++ b/node_modules/react-native-draggable-flatlist/src/context/animatedValueContext.tsx
+@@ -79,15 +79,14 @@ function useSetupAnimatedValues<T>() {
+         scrollInit.value = scrollOffset.value;
+         outerScrollInit.value = outerScrollOffset.value;
+       }
+-    },
+-    [outerScrollOffset]
++    }
+   );
+
+   const placeholderOffset = useSharedValue(0);
+
+   const isDraggingCell = useDerivedValue(() => {
+     return isTouchActiveNative.value && activeIndexAnim.value >= 0;
+-  }, []);
++  });
+
+   const autoScrollDistance = useDerivedValue(() => {
+     if (!isDraggingCell.value) return 0;
+@@ -96,14 +95,14 @@ function useSetupAnimatedValues<T>() {
+     const outerScrollDiff = outerScrollOffset.value - outerScrollInit.value;
+     const scrollDiff = innerScrollDiff + outerScrollDiff;
+     return scrollDiff;
+-  }, []);
++  });
+
+   const touchPositionDiff = useDerivedValue(() => {
+     const extraTranslate = isTouchActiveNative.value
+       ? autoScrollDistance.value
+       : 0;
+     return touchTranslate.value + extraTranslate;
+-  }, []);
++  });
+
+   const touchPositionDiffConstrained = useDerivedValue(() => {
+     const containerMinusActiveCell =
+@@ -131,7 +130,7 @@ function useSetupAnimatedValues<T>() {
+       Math.max(constrainedBase, maxTranslateNegative),
+       maxTranslatePositive
+     );
+-  }, []);
++  });
+
+   const dragItemOverflow = props.dragItemOverflow;
+   const hoverAnim = useDerivedValue(() => {
+@@ -139,11 +138,11 @@ function useSetupAnimatedValues<T>() {
+     return dragItemOverflow
+       ? touchPositionDiff.value
+       : touchPositionDiffConstrained.value;
+-  }, []);
++  });
+
+   const hoverOffset = useDerivedValue(() => {
+     return hoverAnim.value + activeCellOffset.value;
+-  }, [hoverAnim, activeCellOffset]);
++  });
+
+   useDerivedValue(() => {
+     // Reset spacer index when we stop hovering
+@@ -151,7 +150,7 @@ function useSetupAnimatedValues<T>() {
+     if (!isHovering && spacerIndexAnim.value >= 0) {
+       spacerIndexAnim.value = -1;
+     }
+-  }, []);
++  });
+
+   // Note: this could use a refactor as it combines touch state + cell animation
+   const resetTouchedCell = useCallback(() => {
+diff --git a/node_modules/react-native-draggable-flatlist/src/hooks/useAutoScroll.tsx b/node_modules/react-native-draggable-flatlist/src/hooks/useAutoScroll.tsx
+--- a/node_modules/react-native-draggable-flatlist/src/hooks/useAutoScroll.tsx
++++ b/node_modules/react-native-draggable-flatlist/src/hooks/useAutoScroll.tsx
+@@ -28,27 +28,27 @@ export function useAutoScroll() {
+
+   const hoverScreenOffset = useDerivedValue(() => {
+     return hoverOffset.value - scrollOffset.value;
+-  }, []);
++  });
+
+   const isScrolledUp = useDerivedValue(() => {
+     return scrollOffset.value - SCROLL_POSITION_TOLERANCE <= 0;
+-  }, []);
++  });
+
+   const isScrolledDown = useDerivedValue(() => {
+     return (
+       scrollOffset.value + containerSize.value + SCROLL_POSITION_TOLERANCE >=
+       scrollViewSize.value
+     );
+-  }, []);
++  });
+
+   const distToTopEdge = useDerivedValue(() => {
+     return Math.max(0, hoverScreenOffset.value);
+-  }, []);
++  });
+
+   const distToBottomEdge = useDerivedValue(() => {
+     const hoverPlusActiveCell = hoverScreenOffset.value + activeCellSize.value;
+     return Math.max(0, containerSize.value - hoverPlusActiveCell);
+-  }, []);
++  });
+
+   const isAtTopEdge = useDerivedValue(() => {
+     return distToTopEdge.value <= autoscrollThreshold;
+@@ -56,12 +56,12 @@ export function useAutoScroll() {
+
+   const isAtBottomEdge = useDerivedValue(() => {
+     return distToBottomEdge.value <= autoscrollThreshold;
+-  }, []);
++  });
+
+   const scrollTarget = useSharedValue(0);
+   const dragIsActive = useDerivedValue(() => {
+     return activeIndexAnim.value >= 0;
+-  }, []);
++  });
+
+   useAnimatedReaction(
+     () => {
+@@ -86,7 +86,7 @@ export function useAutoScroll() {
+     const cellIsActive = activeIndexAnim.value >= 0;
+
+     return hasScrolledToTarget && isAtEdge && !isEdgeDisabled && cellIsActive;
+-  }, []);
++  });
+
+   function scrollToInternal(offset: number) {
+     if (flatlistRef && "current" in flatlistRef) {
+@@ -113,7 +113,7 @@ export function useAutoScroll() {
+     // Reanimated scrollTo is crashing on android. use 'regular' scrollTo until figured out.
+     // scrollTo(scrollViewRef, targetX, targetY, true);
+     runOnJS(scrollToInternal)(targetOffset);
+-  }, []);
++  });
+
+   return null;
+ }
+diff --git a/node_modules/react-native-draggable-flatlist/src/hooks/useCellTranslate.tsx b/node_modules/react-native-draggable-flatlist/src/hooks/useCellTranslate.tsx
+--- a/node_modules/react-native-draggable-flatlist/src/hooks/useCellTranslate.tsx
++++ b/node_modules/react-native-draggable-flatlist/src/hooks/useCellTranslate.tsx
+@@ -102,7 +102,7 @@ export function useCellTranslate({ cellIndex, cellSize, cellOffset }: Params) {
+       : 0;
+
+     return withSpring(translationAmt, animationConfigRef.value);
+-  }, [activeKey, cellIndex]);
++  });
+
+   return translate;
+ }

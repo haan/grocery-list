@@ -238,11 +238,17 @@ checks use the TypeScript 6 compiler API. Jest 30 runs with the Android preset
 from `jest-expo`. The npm overrides keep SVG parsing, Expo fingerprinting and
 Jest coverage on patched versions of `css-what`, `minimatch` and `glob`.
 
-The install step applies a [drag-and-drop compatibility patch](../patches/react-native-draggable-flatlist+4.0.3.patch).
-React Native removed `InteractionManager`, so the list now resets its drag
-state on the next animation frame. When upgrading the library, check whether
-the upstream fix makes the patch unnecessary. Test moving an aisle twice,
-adding and removing one, and reopening the screen after a cold start.
+The install step applies two drag-and-drop compatibility patches. The
+[first](../patches/react-native-draggable-flatlist+4.0.3+001+interaction-manager.patch) replaces the
+removed `InteractionManager` call with a reset on the next animation frame.
+The [second](../patches/react-native-draggable-flatlist+4.0.3+002+reanimated-hooks.patch) removes
+web-only dependency arrays from the aisle list's Reanimated hooks. Android
+tracks the values captured by the worklets automatically.
+
+When upgrading the library, check whether both fixes are still needed. Open
+Aisles in Dev and check for Reanimated warnings. Drag an aisle twice, including
+a drag near the screen edge to trigger auto-scroll, then add and remove an
+aisle and reopen the screen.
 
 Install fresh Dev and everyday APKs for the SDK 58 runtime. An SDK 57
 binary cannot receive this migration via an over-the-air update.
