@@ -4,6 +4,7 @@ import type { Category } from '../data/categories';
 import { makeList, type GroceryItem, type GroceryList, type ShareIdentity } from '../data/list';
 import { sanitizePreferences } from '../data/aislePreferences';
 import { historyKey } from './historyIdentity';
+import type { ItemPhoto } from '../data/photo';
 
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
@@ -46,6 +47,11 @@ async function openDb(): Promise<SQLite.SQLiteDatabase> {
       shareIdentity TEXT,
       createdAt     INTEGER NOT NULL,
       updatedAt     INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS item_photos (
+      listId TEXT NOT NULL, itemId TEXT NOT NULL, updatedAt INTEGER NOT NULL,
+      digest TEXT, bytes INTEGER NOT NULL, data TEXT, depositedAt INTEGER,
+      PRIMARY KEY (listId, itemId)
     );
     CREATE TABLE IF NOT EXISTS tombstones (
       id        TEXT PRIMARY KEY NOT NULL,
@@ -100,7 +106,7 @@ async function openDb(): Promise<SQLite.SQLiteDatabase> {
       "SELECT v FROM app_settings WHERE k = 'luxembourgish-shopping-v1'"
     );
     if (!done) {
-      await _db.execAsync("DELETE FROM lists; DELETE FROM item_history; DELETE FROM tombstones; DELETE FROM sync_meta; DELETE FROM app_settings WHERE k IN ('staples', 'pending-join');");
+      await _db.execAsync("DELETE FROM lists; DELETE FROM item_photos; DELETE FROM item_history; DELETE FROM tombstones; DELETE FROM sync_meta; DELETE FROM app_settings WHERE k IN ('staples', 'pending-join');");
       await insertList(_db, makeList());
       // Also mark the earlier reset complete on fresh installs. Neither marker
       // is a catalog version: future wording corrections must NOT clear data.
@@ -280,20 +286,57 @@ function enqueue<T>(work: () => Promise<T>): Promise<T> {
   writes = result.catch(() => {});
   return result;
 }
-export function saveList(list: GroceryList): Promise<void> {
+export async function loadPhotos(listId: string): Promise<ItemPhoto[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<ItemPhoto>(
+    'SELECT itemId, updatedAt, digest, bytes, data, depositedAt FROM item_photos WHERE listId = ?', [listId]);
+  return rows.map(p => ({ ...p, data: p.data ?? undefined, depositedAt: p.depositedAt ?? undefined }));
+}
+
+async function writePhoto(db: SQLite.SQLiteDatabase, listId: string, p: ItemPhoto) {
+  await db.runAsync(
+    `INSERT OR REPLACE INTO item_photos (listId,itemId,updatedAt,digest,bytes,data,depositedAt)
+     SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM lists WHERE id = ?)`,
+    [listId, p.itemId, p.updatedAt, p.digest, p.bytes, p.data ?? null, p.depositedAt ?? null, listId]);
+}
+
+export function savePhoto(listId: string, photo: ItemPhoto): Promise<void> {
+  return enqueue(async () => writePhoto(await getDb(), listId, photo));
+}
+
+export function forgetPhoto(listId: string, itemId: string): Promise<void> {
+  return enqueue(async () => {
+    const db = await getDb();
+    await db.runAsync('DELETE FROM item_photos WHERE listId = ? AND itemId = ?', [listId, itemId]);
+  });
+}
+
+export function saveList(list: GroceryList, photos: readonly ItemPhoto[] = []): Promise<void> {
   return enqueue(async () => {
     const db = await getDb();
     const current = await db.getFirstAsync<{ id: string }>('SELECT id FROM lists');
-    if (current?.id === list.id) await insertList(db, list);
+    if (current?.id !== list.id) return;
+    if (!photos.length) return insertList(db, list);
+    await db.execAsync('BEGIN IMMEDIATE');
+    try {
+      await insertList(db, list);
+      for (const p of photos) await writePhoto(db, list.id, p);
+      await db.execAsync('COMMIT');
+    } catch (err) {
+      await db.execAsync('ROLLBACK');
+      throw err;
+    }
   });
 }
-export function replaceCurrentList(list: GroceryList, pending: boolean): Promise<void> {
+export function replaceCurrentList(list: GroceryList, pending: boolean, photos: readonly ItemPhoto[] = []): Promise<void> {
   return enqueue(async () => {
     const db = await getDb();
     await db.execAsync('BEGIN IMMEDIATE');
     try {
       await db.execAsync('DELETE FROM lists');
+      await db.execAsync('DELETE FROM item_photos');
       await insertList(db, list);
+      for (const p of photos) await writePhoto(db, list.id, p);
       await db.runAsync("INSERT OR REPLACE INTO app_settings (k,v) VALUES ('pending-join',?)", [pending ? list.id : '']);
       await db.execAsync('COMMIT');
     } catch (err) {

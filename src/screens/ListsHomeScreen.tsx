@@ -50,6 +50,7 @@ import { Snackbar } from '../components/Snackbar';
 import { SwipeRow } from '../components/SwipeRow';
 import { SharingFooter } from '../components/SharingFooter';
 import { useItemEditor } from '../components/ItemEditor';
+import { PhotoButton, PhotoViewer } from '../components/ItemPhoto';
 import AddItemsSheet from '../components/AddItemsSheet';
 import { t } from '../i18n';
 import {
@@ -97,6 +98,8 @@ function ShoppingList({ navigation, listId }: Props & { listId: string }) {
   const [footerHeight, setFooterHeight] = useState(48);
   const { open: openEditor, element: editorElement } = useItemEditor();
   const [addSheetOpen, setAddSheetOpen] = useState(false);
+  const [photoId, setPhotoId] = useState<string>();
+  const closePhoto = useCallback(() => setPhotoId(undefined), []);
   const closeAddSheet = useCallback(() => setAddSheetOpen(false), []);
   // Checked items move into a group that's open by default — crossing
   // something off should visibly land it somewhere, not vanish behind a
@@ -293,6 +296,7 @@ function ShoppingList({ navigation, listId }: Props & { listId: string }) {
               <Text style={s.qtyBadgeText}>{`×${it.quantity}`}</Text>
             </View>
           ) : null}
+          <PhotoButton id={it.id} name={it.name} onOpen={() => setPhotoId(it.id)} />
           <Pressable
             onPress={() =>
               openEditor({ listId, itemId: it.id, onRemove: removeWithUndo })
@@ -399,6 +403,7 @@ function ShoppingList({ navigation, listId }: Props & { listId: string }) {
       </View>
       <AddItemsSheet visible={addSheetOpen && !blocked} listId={listId} onClose={closeAddSheet} />
       {editorElement}
+      {photoId ? <PhotoViewer id={photoId} onClose={closePhoto} /> : null}
     </SafeAreaView>
   );
 }

@@ -54,6 +54,22 @@
   "home": {
     "title": "Akafslëscht"
   },
+  "photo": {
+    "title": "Foto",
+    "add": "Foto dobäisetzen",
+    "take": "Foto maachen",
+    "preview": "Virschau vun der Foto",
+    "use": "Foto benotzen",
+    "retake": "Nach eng Kéier",
+    "replace": "Foto ersetzen",
+    "remove": "Foto ewechhuelen",
+    "view": "Foto vun {name} kucken",
+    "permission": "Fir eng Foto ze maachen, brauch d'App Zougrëff op d'Kamera.",
+    "failed": "D'Foto konnt net gemaach ginn. Probéier nach eng Kéier.",
+    "waiting": "Waarden op d'Foto…",
+    "uploading": "D'Foto gëtt nach gedeelt…",
+    "unavailable": "D'Foto konnt net ugewise ginn."
+  },
   "detail": {
     "addItem": "Artikel dobäisetzen",
     "addItemButton": "Dobäisetzen",

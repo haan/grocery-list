@@ -4,7 +4,7 @@ import { UpdateSetting } from '../UpdateSetting';
 import * as Updates from 'expo-updates';
 import { saveList } from '../../store/db';
 
-const mockState = { lists: [{ id: 'test' }], pendingJoin: false, transitioning: false, flushPending: jest.fn() };
+const mockState = { lists: [{ id: 'test' }], photos: new Map(), pendingJoin: false, transitioning: false, flushPending: jest.fn() };
 let mockNative: any;
 jest.mock('expo-application', () => ({ applicationId: 'io.github.haan.grocerylist' }));
 jest.mock('expo-updates', () => ({

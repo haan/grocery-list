@@ -11,6 +11,8 @@ export interface ItemDraft {
   name: string;
   quantity: string;
   note: string;
+  /** undefined leaves the latest photo untouched, null explicitly removes it. */
+  photo?: string | null;
   category: string;
   explicitCategory: boolean;
 }

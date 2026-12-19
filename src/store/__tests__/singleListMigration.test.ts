@@ -1,4 +1,6 @@
 /** Atomic, versioned shopping reset and single-list replacement against real SQLite. */
+import { tinyPhoto } from '../../../qa/photoFixture';
+import { makePhoto } from '../../data/photo';
 const { DatabaseSync } = require('node:sqlite');
 let mockSqlite: any;
 let mockFailMarker = false;
@@ -29,6 +31,34 @@ function legacy() {
     CREATE TABLE tombstones (id TEXT PRIMARY KEY, deletedAt INTEGER); INSERT INTO tombstones VALUES ('old-list',15);
   `);
 }
+test('photo and item writes commit together and replacement isolates the old sharing identity', async () => {
+  const photo = makePhoto('milk', 20, tinyPhoto);
+  let originalId = '';
+  await reopen(async db => {
+    const [original] = await db.loadAllLists();
+    originalId = original.id;
+    const list = { ...original, items: [{ id: 'milk', name: 'Milk', category: 'Other', quantity: 1,
+      checked: false, addedAt: 10, updatedAt: 10 }] };
+    mockSqlite.exec("CREATE TRIGGER reject_photo BEFORE INSERT ON item_photos BEGIN SELECT RAISE(ABORT, 'disk full'); END;");
+    await expect(db.saveList(list, [photo])).rejects.toThrow('disk full');
+    expect((await db.loadAllLists())[0].items).toHaveLength(0);
+    mockSqlite.exec('DROP TRIGGER reject_photo');
+    await db.saveList(list, [photo]);
+    expect(mockSqlite.prepare('SELECT items FROM lists').get().items).not.toContain(tinyPhoto);
+  });
+  await reopen(async db => {
+    const [list] = await db.loadAllLists();
+    expect(await db.loadPhotos(originalId)).toEqual([photo]);
+    await db.replaceCurrentList({ ...list, id: 'private' }, false, [photo]);
+    await db.savePhoto(originalId, photo);
+    expect(await db.loadPhotos(originalId)).toEqual([]);
+    expect(await db.loadPhotos('private')).toEqual([photo]);
+    await db.savePhoto('private', makePhoto('milk', 30, null));
+    expect(await db.loadPhotos('private')).toEqual([makePhoto('milk', 30, null)]);
+    await db.replaceCurrentList({ ...list, id: 'pending', items: [] }, true);
+    expect(mockSqlite.prepare('SELECT * FROM item_photos').all()).toEqual([]);
+  });
+});
 test.each([false,true])('initializes exactly one empty private list once (upgrade=%s)', async upgrade => {
   if (upgrade) legacy();
   let saved: any;

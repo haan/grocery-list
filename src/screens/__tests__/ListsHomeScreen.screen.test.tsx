@@ -1,4 +1,6 @@
 import { seedList } from '../../../qa/singleListFixture';
+import { tinyPhoto } from '../../../qa/photoFixture';
+import { createItemDraft } from '../../data/itemDraft';
 /** Regression coverage for the localized, destructive list confirmation. */
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
@@ -39,8 +41,26 @@ import { LOCALES } from '../../i18n/locales';
 
 beforeEach(() => {
   resetToBaseStrings();
-  useListsStore.setState({ lists: [], hydrated: true });
+  useListsStore.setState({ lists: [], photos: new Map(), hydrated: true });
   useAccountStore.setState({ history: [], hydrated: true });
+});
+
+test('only attached shopping rows open the large viewer without toggling or editing', async () => {
+  const id = seedList(useListsStore, 'Disposable');
+  const state = useListsStore.getState();
+  state.saveItemDraft({ ...createItemDraft(state.lists[0], { name: 'Milk' }), photo: tinyPhoto });
+  state.addItem(id, 'Bread');
+  const user = userEvent.setup({ delay: 0 });
+  await render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 360, height: 700 }, insets: { top: 24, left: 0, right: 0, bottom: 24 } }}>
+    <ListsHomeScreen navigation={{ navigate: jest.fn() } as any} route={{ name: 'Lists' } as any} />
+  </SafeAreaProvider>);
+  expect(screen.queryByRole('button', { name: 'View photo of Bread' })).toBeNull();
+  await user.press(screen.getByRole('button', { name: 'View photo of Milk' }));
+  expect(screen.getByRole('header', { name: 'Milk' })).toBeTruthy();
+  await user.press(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('header', { name: 'Milk' })).toBeNull();
+  expect(useListsStore.getState().lists[0].items[0].checked).toBe(false);
+  expect(screen.getByRole('button', { name: 'Edit Milk' })).toBeTruthy();
 });
 
 test('home shows items directly with Sharing, Settings, and a compact footer', async () => {
@@ -96,5 +116,5 @@ test('Add items opens the picker directly and applies learned aisles to suggesti
 });
 afterEach(() => {
   resetToBaseStrings();
-  useListsStore.setState({ lists: [], hydrated: true });
+  useListsStore.setState({ lists: [], photos: new Map(), hydrated: true });
 });

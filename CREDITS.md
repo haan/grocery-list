@@ -12,6 +12,7 @@ Grocery List is built on the work of these open-source projects.
 - **react-native-svg** `15.15.4` (MIT): https://github.com/react-native-community/react-native-svg
 - **react-native-qrcode-svg** `6.3.21` (MIT): https://github.com/Expensify/react-native-qrcode-svg#readme
 - **Expo Camera** `57.0.6` (MIT): https://docs.expo.dev/versions/latest/sdk/camera/
+- **Expo ImageManipulator** `57.0.23` (MIT): https://docs.expo.dev/versions/v57.0.0/sdk/imagemanipulator/
 - **Expo Localization** `57.0.2` (MIT): https://docs.expo.dev/versions/v57.0.0/sdk/localization/
 - **rtl-detect** `1.1.2` (BSD-3-Clause): https://github.com/shadiabuhilal/rtl-detect
 - **Noble Curves** `2.3.0` (MIT): https://paulmillr.com/noble/

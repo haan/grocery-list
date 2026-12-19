@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, View, Text, Pressable, TextInput, ScrollView, StyleSheet, KeyboardAvoidingView, Keyboard } from 'react-native';
-import { Check, ChevronRight, Trash2 } from 'lucide-react-native';
+import { Image, Modal, View, Text, Pressable, TextInput, ScrollView, StyleSheet, KeyboardAvoidingView, Keyboard } from 'react-native';
+import { Camera, Check, ChevronRight, Trash2 } from 'lucide-react-native';
+import { photoUri } from '../data/photo';
+import { PhotoCapture } from './PhotoCapture';
 import { useReducedMotion } from './Dialogs';
 import { Stepper } from './Stepper';
 import { useListsStore } from '../store/lists';
@@ -33,11 +35,15 @@ export function useItemEditor(): { open: (cfg: EditTarget) => void; close: () =>
   const [draft, setDraft] = useState<ItemDraft | null>(null);
   const [error, setError] = useState<DraftError | null>(null);
   const [choosingAisle, setChoosingAisle] = useState(false);
+  const [takingPhoto, setTakingPhoto] = useState(false);
   const [noteHeight, setNoteHeight] = useState<number>(target.min);
   const list = useListsStore(st => target_ ? st.getList(target_.listId) : undefined);
   const item = list?.items.find(i => i.id === draft?.original?.id && i.deletedAt == null);
+  const stored = useListsStore(st => item ? st.photos.get(item.id) : undefined);
+  const photo = draft?.photo === undefined ? stored?.data : draft.photo;
+  const waiting = draft?.photo === undefined && !!stored?.digest && !photo;
   const categoryOrder = list?.categoryOrder ?? [];
-  const close = useCallback(() => { setTarget(null); setDraft(null); Keyboard.dismiss(); }, []);
+  const close = useCallback(() => { setTakingPhoto(false); setTarget(null); setDraft(null); Keyboard.dismiss(); }, []);
   useEffect(() => { if (target_ && !list) close(); }, [target_, list, close]);
   const open = useCallback((cfg: EditTarget) => {
     const current = useListsStore.getState().getList(cfg.listId);
@@ -61,11 +67,17 @@ export function useItemEditor(): { open: (cfg: EditTarget) => void; close: () =>
   const invalidQuantity = !!draft && !validQuantity(draft.quantity);
   const disabled = !draft?.name.trim() || invalidQuantity;
   const actionLabel = draft?.mode === 'edit' ? t('common.save') : t('detail.addItemButton');
-  const dismiss = () => { if (choosingAisle) setChoosingAisle(false); else close(); };
+  const dismiss = () => {
+    if (takingPhoto) setTakingPhoto(false);
+    else if (choosingAisle) setChoosingAisle(false);
+    else close();
+  };
   return { open, close, element: (
     <Modal visible={!!target_ && !!draft && !!list} transparent animationType={reduced ? 'none' : 'slide'}
       statusBarTranslucent onRequestClose={dismiss}>
-      <KeyboardAvoidingView style={s.flex} behavior="height">
+      {takingPhoto && draft && list ? <PhotoCapture onCancel={dismiss}
+        onUse={data => { update({ photo: data }); setTakingPhoto(false); }} />
+      : <KeyboardAvoidingView style={s.flex} behavior="height">
         <Pressable testID="itemEditorDismiss" style={s.overlay} onPress={dismiss} accessibilityRole="button" accessibilityLabel={t('common.close')}>
           <Pressable style={s.sheet} onPress={e => e.stopPropagation()}>
             {draft && choosingAisle ? <>
@@ -120,6 +132,23 @@ export function useItemEditor(): { open: (cfg: EditTarget) => void; close: () =>
                   onChangeText={note => { update({ note }); if (!note) setNoteHeight(target.min); }}
                   onContentSizeChange={e => setNoteHeight(Math.max(target.min, Math.ceil(e.nativeEvent.contentSize.height)))}
                   multiline numberOfLines={1} scrollEnabled={noteHeight > 160} accessibilityLabel={t('detail.noteTitle')} />
+                <Text style={s.fieldLabel}>{t('photo.title')}</Text>
+                <View style={s.photoRow}>
+                  {photo ? <Image source={{ uri: photoUri(photo) }} style={s.thumbnail}
+                    accessibilityLabel={t('photo.preview')} /> : null}
+                  <Pressable onPress={() => { Keyboard.dismiss(); setTakingPhoto(true); }}
+                    accessibilityRole="button" accessibilityLabel={t(photo || waiting ? 'photo.replace' : 'photo.add')}
+                    style={({ pressed }) => [s.photoButton, pressed && s.pressed]}>
+                    <Camera size={19} color={c.fg} />
+                    <Text style={s.photoText}>{t(photo || waiting ? 'photo.replace' : 'photo.add')}</Text>
+                  </Pressable>
+                  {photo || waiting ? <Pressable onPress={() => update({ photo: null })}
+                    accessibilityRole="button" accessibilityLabel={t('photo.remove')}
+                    style={({ pressed }) => [s.removeIcon, pressed && s.pressed]}>
+                    <Trash2 size={19} color={c.danger} />
+                  </Pressable> : null}
+                </View>
+                {waiting ? <Text style={s.hint}>{t('photo.waiting')}</Text> : null}
               </ScrollView>
               {error ? <Text accessibilityRole="alert" style={[s.error, s.conflict]}>{t(errorKeys[error])}</Text> : null}
               <View style={s.actions}>
@@ -134,7 +163,7 @@ export function useItemEditor(): { open: (cfg: EditTarget) => void; close: () =>
             </> : null}
           </Pressable>
         </Pressable>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingView>}
     </Modal>
   ) };
 }
@@ -202,6 +231,14 @@ function makeStyles(c: Colors) {
     noteInput: {
       textAlignVertical: 'top',
     },
+    photoRow: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
+    thumbnail: { width: 56, height: 56, borderRadius: radius.md, backgroundColor: c.bgSubtle },
+    photoButton: {
+      flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s3,
+      minHeight: target.android, padding: space.s3, borderRadius: radius.md,
+      borderWidth: hairline, borderColor: c.hairlineStrong, backgroundColor: c.bg,
+    },
+    photoText: { ...ty.sm, fontFamily: fontFamily.sansSemibold, color: c.fg, flexShrink: 1 },
 
     qtyRow: {
       flexDirection: 'row',

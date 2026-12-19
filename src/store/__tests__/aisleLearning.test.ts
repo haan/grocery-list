@@ -1,5 +1,6 @@
 import { sharedFixture, seedList } from '../../../qa/singleListFixture';
 jest.mock('../db', () => ({
+  loadPhotos: jest.fn(async () => []),
   getAppSetting: jest.fn(async () => null),
   loadAllLists: jest.fn(async () => []), saveList: jest.fn(async () => {}),
   getSyncMeta: jest.fn(async () => null), setSyncMeta: jest.fn(async () => {}),

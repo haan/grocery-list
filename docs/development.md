@@ -270,7 +270,7 @@ Quantity is a separate whole-number field (1–99) with +/- controls. The app do
 not parse quantities from phrases such as “sechs Plastiktuten”.
 Opening a new item draft capitalizes the first character of its prefilled name
 (for example, “glace” becomes “Glace”); existing items retain their stored names.
-The compact form orders fields as name, quantity, aisle, and note. The aisle row
+The compact form orders fields as name, quantity, aisle, note and photo. The aisle row
 opens a vertical chooser with the current aisle marked; selecting an aisle returns
 to the form, while Cancel, scrim tap, or Android Back returns without changing it.
 The note field has no example placeholder and starts one line tall, expanding
@@ -286,6 +286,21 @@ learned aisles; confirmation unchecks it. Editing from home preserves check stat
 Remove is a labeled trash icon in the form header; it discards unsaved edits and
 Undo restores the original item. Cancel and Save remain the bottom actions. After a successful
 save from Add items, search clears and regains focus with a short confirmation.
+
+Item photos require a new APK with `expo-image-manipulator`. Install as an
+update to keep the current database. Use disposable Dev lists for these checks.
+
+- Deny camera access, return to the draft, then grant access and retake a
+  picture. Confirm the preview shows the right orientation and a readable label.
+  Verify Cancel discards it and Save retains it after an offline restart.
+- Check the picture button beside Edit on both checked and unchecked items.
+  Test Close, Android Back, replacement, removal, delete and Clear with Undo,
+  both languages, narrow screens and the QR scanner after leaving the camera.
+- With B offline, save on A offline, reconnect A and wait for the pending
+  photo message to clear. Close A, then open B alone and check automatic
+  download. Reopen B offline. Repeat with a replacement and a removal.
+  Confirm stopping sharing preserves downloaded pictures and joining another
+  list never displays the previous list's pictures.
 
 Manage aisles uses compact bottom sheets for Add aisle and Rename aisle, with a
 labeled name field and equal-width Cancel and Add/Save actions above the keyboard.
@@ -429,6 +444,8 @@ tokens. GitHub unit-test CI needs no Expo token; EAS builds use your local Expo 
       check-offs, and learned aisle assignments.
 - [x] Make independent edits while one phone is offline; reconnect and verify
       convergence without losing changes, including after reopening both apps.
+- [x] Verify shopping-list photos on two physical phones. The user confirmed
+      the feature worked correctly on both phones on 2026-12-19.
 - [ ] Verify cross-device item deletion on disposable data.
 
 Installation, app loading, Fast Refresh, and persistence were confirmed on 2026-11-06.

@@ -9,6 +9,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('../../store/db', () => ({
   loadAllLists: jest.fn(async () => []),
   saveList: jest.fn(async () => {}),
+  savePhoto: jest.fn(async () => {}),
+  replaceCurrentList: jest.fn(async () => {}),
   deleteListFromDb: jest.fn(async () => {}),
   putTombstone: jest.fn(async () => {}),
   removeTombstone: jest.fn(async () => {}),
@@ -51,12 +53,16 @@ import { DropBoxTransport, STORED_KIND, LIVE_KIND, STORED_WINDOW_S } from '../tr
 import { useSyncStatusStore, markConnected, markReceived } from '../status';
 import {
   startSyncEngine,
+  flushSyncEngine,
   stopSyncEngine,
   __setTransportFactory,
   type EngineTransport,
 } from '../index';
 import { SyncStatusBar } from '../../components/SyncStatusBar';
 import type { GroceryList } from '../../data/list';
+import { makePhoto, PHOTO_BYTES } from '../../data/photo';
+import { createItemDraft } from '../../data/itemDraft';
+import { photoOfSize, tinyPhoto } from '../../../qa/photoFixture';
 
 const SECRET = newSecret();
 const CHANNEL = channelId(SECRET);
@@ -249,6 +255,144 @@ afterAll(() => {
 });
 beforeEach(() => {
   FakeWebSocket.instances = [];
+});
+
+describe('encrypted photo delivery through the production engine and transport', () => {
+  const store = useListsStore.getState;
+  function launch(id: string, pending = false) {
+    FakeWebSocket.instances = [];
+    useListsStore.setState({ lists: [list(id, pending ? [] : [item('milk')])], hydrated: true,
+      photos: new Map(), pendingJoin: pending, transitioning: false });
+    startSyncEngine();
+    const ws = FakeWebSocket.instances[0];
+    ws.open();
+    return ws;
+  }
+
+  function deposits(ws: FakeWebSocket) {
+    return ws.events().filter(e => e.tags.some((t: string[]) => t[0] === 'expiration'));
+  }
+  function deliver(ws: FakeWebSocket, e: any) {
+    const slot = e.tags.find((t: string[]) => t[0] === 'd')[1];
+    const request = ws.frames().reverse().find(m => m[0] === 'REQ' && m[2]['#d']?.includes(slot));
+    expect(request).toBeDefined();
+    ws.receive(['EVENT', request[1], e]);
+  }
+  function edit(photo: string | null) {
+    const draft = createItemDraft(store().lists[0], { itemId: 'milk' });
+    expect(store().saveItemDraft({ ...draft, photo }).ok).toBe(true);
+    jest.advanceTimersByTime(2000);
+  }
+  beforeEach(() => { jest.useFakeTimers(); });
+  afterEach(() => {
+    stopSyncEngine();
+    useListsStore.setState({ lists: [], photos: new Map(), pendingJoin: false, transitioning: false });
+    jest.useRealTimers();
+  });
+
+  test('A closes before B joins. The list adopts first and a four-part photo arrives out of order', async () => {
+    const a = launch('first');
+    const data = photoOfSize(PHOTO_BYTES);
+    edit(data);
+    const frames = deposits(a);
+    expect(frames).toHaveLength(5);
+    const snapshot = a.events().filter(e => e.kind === STORED_KIND && e.tags.some((t: string[]) => t[0] === 't')).pop();
+    expect(JSON.parse(open(SECRET, snapshot.content)!)).toEqual(store().lists[0]);
+    expect(snapshot.content.length).toBeLessThan(2000);
+    for (const e of frames) {
+      expect(JSON.stringify(e)).not.toContain('milk');
+      expect(e.tags.some((t: string[]) => t[0] === 't')).toBe(false);
+      expect(JSON.stringify(['EVENT', e]).length).toBeLessThan(40_000);
+    }
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    a.receive(['OK', snapshot.id, false, 'rejected']);
+    for (const e of frames) a.receive(['OK', e.id, true, '']);
+    warn.mockRestore();
+    expect(useSyncStatusStore.getState().bySecret[SECRET].publishRejected).toBe(true);
+    expect(store().photos.get('milk')?.depositedAt).toBeTruthy();
+    stopSyncEngine();
+
+    jest.advanceTimersByTime(12 * 3600_000);
+    const pending = launch('second', true);
+    expect(pending.frames().some(m => m[2]?.['#d'])).toBe(false);
+    expect(pending.events().some(e => e.kind === STORED_KIND)).toBe(false);
+    pending.receive(['EVENT', 'list', snapshot]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(store().pendingJoin).toBe(false);
+    const b = FakeWebSocket.instances[FakeWebSocket.instances.length - 1];
+    b.open();
+    deliver(b, frames[0]);
+    jest.advanceTimersByTime(150);
+    expect(store().photos.get('milk')?.bytes).toBe(PHOTO_BYTES);
+    expect(store().photos.get('milk')?.data).toBeUndefined();
+    deliver(b, { ...frames[1], content: 'bad' });
+    for (const i of [4, 2, 2, 3]) deliver(b, frames[i]);
+    expect(store().photos.get('milk')?.data).toBeUndefined();
+    jest.advanceTimersByTime(61_000);
+    deliver(b, frames[1]);
+    expect(store().photos.get('milk')?.data).toBe(data);
+    expect(store().lists[0].id).toBe('second');
+    expect(store().lists[0].items[0].name).toBe('milk');
+  });
+
+  test('a newer removal wins against replayed metadata, partial downloads and a previous identity', async () => {
+    const a = launch('first');
+    edit(tinyPhoto);
+    const [index, bytes] = deposits(a);
+    edit(null);
+    const removal = deposits(a).at(-1);
+    stopSyncEngine();
+    const b = launch('second');
+    const bad = JSON.parse(open(SECRET, index.content)!);
+    deliver(b, { ...index, content: seal(SECRET, JSON.stringify({ ...bad, bytes: PHOTO_BYTES + 1 })) });
+    expect(store().photos.size).toBe(0);
+    deliver(b, index);
+    jest.advanceTimersByTime(150);
+    const oldRequest = b.frames().at(-1)[1];
+    deliver(b, removal);
+    deliver(b, index);
+    b.receive(['EVENT', oldRequest, bytes]);
+    expect(store().photos.get('milk')?.digest).toBeNull();
+    await store().stopSharing();
+    b.receive(['EVENT', oldRequest, bytes]);
+    expect(store().photos.size).toBe(0);
+  });
+
+  test('backgrounding immediately after a save flushes list and photo with separate acknowledgements', () => {
+    const a = launch('first');
+    const draft = createItemDraft(store().lists[0], { itemId: 'milk' });
+    store().saveItemDraft({ ...draft, photo: tinyPhoto });
+    expect(deposits(a)).toHaveLength(0);
+    flushSyncEngine();
+    expect(deposits(a)).toHaveLength(2);
+    jest.advanceTimersByTime(3_000);
+    expect(deposits(a)).toHaveLength(2);
+  });
+
+  test('retries only unacknowledged parts, refreshes retained copies and keeps offline photos private', async () => {
+    const a = launch('first');
+    edit(tinyPhoto);
+    const [index, bytes] = deposits(a);
+    a.receive(['OK', index.id, true, '']);
+    a.receive(['OK', bytes.id, false, 'rate-limited']);
+    expect(store().photos.get('milk')?.depositedAt).toBeUndefined();
+    jest.advanceTimersByTime(121_000);
+    const sent = deposits(a);
+    expect(sent.length).toBeGreaterThan(2);
+    expect(sent.slice(2).every(e => e.tags[0][1] === bytes.tags[0][1])).toBe(true);
+    a.receive(['OK', sent.at(-1).id, true, '']);
+    expect(store().photos.get('milk')?.depositedAt).toBeTruthy();
+    jest.setSystemTime(Date.now() + 8 * 86400_000);
+    jest.advanceTimersByTime(63_000);
+    expect(deposits(a).length).toBe(sent.length + 2);
+    await store().stopSharing();
+    expect(store().photos.get('milk')).toMatchObject({ data: tinyPhoto, depositedAt: undefined });
+    expect(store().lists[0].shareIdentity).toBeUndefined();
+    const old = store().photos.get('milk');
+    store().receivePhoto(SECRET, makePhoto('milk', Date.now(), null));
+    expect(store().photos.get('milk')).toBe(old);
+  });
 });
 
 describe('DropBoxTransport replaceable deposits (kind 30078)', () => {

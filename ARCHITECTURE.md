@@ -126,6 +126,27 @@ or late acknowledgement of a superseded upload cannot clear a failed upload.
 Changes to validation, clocks, encryption, payload shape, or relay slots need
 compatibility review and convergence tests.
 
+## Item photos
+
+The editor holds a compressed JPEG in the draft until Add or Save. An omitted
+photo keeps the current attachment and an explicit null removes it. The
+`item_photos` table stores base64 JPEGs and transfer state by local list and
+item ID. The write queue commits a photo change with its item in one transaction.
+Deletion keeps bytes for 15 seconds for Undo. Starting and stopping sharing
+carry available photos through atomic replacement. Joining clears the old
+photos and waits for durable adoption before requesting any new ones.
+
+`src/sync/photos.ts` uses separate kind 30078 deposits for each item's index
+entry and up to four 20 KiB fragments. Opaque, secret-specific `d` tags are
+queried on the existing sockets. Photos have no list channel tag and never
+enter a list snapshot, its replay window or its delivery status. Older clients
+remain compatible. An index entry has its own logical clock. Ties favor removal,
+then the lexically greater digest. The winning entry selects the fragment
+addresses. Check authenticated payloads, byte counts, complete image digest and
+JPEG dimensions before display. Missing pieces are retried while connected and
+after a restart. Complete deposits refresh after seven days with a requested
+21-day expiry. The app cannot guarantee relay retention or deletion.
+
 ## Catalog and language
 
 The checked-in catalog works offline. The reviewed source is

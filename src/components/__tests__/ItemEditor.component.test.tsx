@@ -4,6 +4,34 @@ import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { View, Text, Pressable } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { tinyPhoto } from '../../../qa/photoFixture';
+
+const mockCamera = {
+  permission: { granted: true, canAskAgain: false },
+  capture: jest.fn(), save: jest.fn(), resize: jest.fn(), remove: jest.fn(),
+};
+jest.mock('expo-camera', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    useCameraPermissions: () => [mockCamera.permission, jest.fn(), jest.fn()],
+    CameraView: React.forwardRef((props: any, ref: any) => {
+      React.useImperativeHandle(ref, () => ({ takePictureAsync: mockCamera.capture }));
+      React.useEffect(() => { props.onCameraReady(); }, []);
+      return React.createElement(View, { accessibilityLabel: 'Live camera' });
+    }),
+  };
+});
+jest.mock('expo-image-manipulator', () => ({
+  SaveFormat: { JPEG: 'jpeg' },
+  ImageManipulator: { manipulate: () => ({
+    resize: mockCamera.resize, release: jest.fn(),
+    renderAsync: async () => ({ saveAsync: mockCamera.save, release: jest.fn() }),
+  }) },
+}));
+jest.mock('expo-file-system', () => ({
+  File: function File() { return { exists: true, delete: mockCamera.remove }; },
+}));
 
 const METRICS = {
   frame: { x: 0, y: 0, width: 412, height: 915 },
@@ -56,7 +84,7 @@ function seed(overrides: Partial<GroceryItem> = {}) {
     quantity: 2,
     ...overrides,
   };
-  useListsStore.setState({ lists: [{ ...list, id: LIST_ID, items: [item] }] });
+  useListsStore.setState({ lists: [{ ...list, id: LIST_ID, items: [item] }], photos: new Map() });
   useAccountStore.setState({ hydrated: true, history: [] });
 }
 
@@ -92,6 +120,59 @@ async function openEditor(user: ReturnType<typeof userEvent.setup>) {
 
 describe('useItemEditor', () => {
   beforeEach(() => seed());
+
+  it('previews, retakes, edits and removes a photo only on Save', async () => {
+    mockCamera.capture.mockImplementation(async () => ({ width: 960, height: 1280, release: jest.fn() }));
+    mockCamera.save.mockResolvedValueOnce({ base64: 'a'.repeat(120000), uri: 'cache://large' })
+      .mockResolvedValue({ base64: tinyPhoto, uri: 'cache://small' });
+    const user = userEvent.setup({ delay: 0 });
+    await render(wrap(<Harness />));
+    const tap = (name: string) => user.press(screen.getByRole('button', { name }));
+    const current = () => useListsStore.getState().photos.get(ITEM_ID);
+    await openEditor(user);
+    await tap('Increase');
+    await tap('Add photo');
+    await tap('Take photo');
+    expect(mockCamera.resize).toHaveBeenCalledWith({ height: 1024 });
+    expect(mockCamera.remove).toHaveBeenCalledTimes(2);
+    await tap('Retake');
+    await tap('Take photo');
+    await tap('Use photo');
+    expect(current()).toBeUndefined();
+    expect(screen.getByLabelText('Photo preview')).toBeTruthy();
+    await tap('Save');
+    expect(curItem().quantity).toBe(3);
+    expect(current()?.data).toEqual(tinyPhoto);
+    expect(JSON.stringify(curList())).not.toContain(tinyPhoto);
+    await openEditor(user);
+    await tap('Replace photo');
+    await tap('Take photo');
+    await tap('Cancel');
+    await tap('Remove photo');
+    await tap('Cancel');
+    expect(current()?.data).toEqual(tinyPhoto);
+    await openEditor(user);
+    await tap('Remove photo');
+    await tap('Save');
+    expect(current()?.digest).toBeNull();
+    expect(current()?.data).toBeUndefined();
+  });
+
+  it('recovers from denied camera access without losing the item draft', async () => {
+    mockCamera.permission.granted = false;
+    try {
+      const user = userEvent.setup({ delay: 0 });
+      await render(wrap(<Harness />));
+      await openEditor(user);
+      await user.press(screen.getByRole('button', { name: 'Increase' }));
+      await user.press(screen.getByRole('button', { name: 'Add photo' }));
+      expect(screen.queryByLabelText('Live camera')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
+      await user.press(screen.getByRole('button', { name: 'Cancel' }));
+      await user.press(screen.getByRole('button', { name: 'Save' }));
+      expect(curItem().quantity).toBe(3);
+    } finally { mockCamera.permission.granted = true; }
+  });
 
   it('recategorizes the item to another aisle after choosing an aisle', async () => {
     const user = userEvent.setup({ delay: 0 });

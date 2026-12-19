@@ -44,7 +44,9 @@ function EverydayUpdates() {
         if (state.pendingJoin || state.transitioning) throw new Error('List transition in progress');
         await state.flushPending();
         // Unlike the best-effort background flush, do not restart after a failed write.
-        await Promise.all(useListsStore.getState().lists.map(list => saveList(list)));
+        const latest = useListsStore.getState();
+        const photos = [...latest.photos.values()];
+        await Promise.all(latest.lists.map(list => photos.length ? saveList(list, photos) : saveList(list)));
         if (useListsStore.getState().pendingJoin || useListsStore.getState().transitioning) {
           throw new Error('List transition in progress');
         }

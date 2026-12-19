@@ -20,7 +20,8 @@ When you share a list with someone, the two phones keep each other up to date by
 - **List contents are encrypted.** Messages use the secret embedded in the share link. Anyone with that link can join the list. Relays see ciphertext and transport metadata, including network addresses and event timestamps.
 - **Relays retain encrypted copies.** The latest deposits allow another phone to catch up later. The app currently requests deposits from the preceding 21 days; relay retention and availability are outside our control.
 
-Stopping sharing keeps a private copy on this phone. It does not delete other
+Stopping sharing keeps a private copy of the list and already downloaded photos
+on this phone and stops pending downloads. It does not delete other
 phones' data or relay deposits. Starting again creates a new secret. Joining a
 different code replaces this phone's current list only after confirmation.
 The Luxembourgish pre-release upgrade performs a one-time local shopping-data reset; it does
@@ -30,6 +31,25 @@ Interface translations and product labels are bundled and work offline. Your
 language preference stays on your device. The app does not send text to LOD,
 Spellchecker.lu or a translation service; dictionary downloads and spelling checks
 are developer tools outside the application.
+
+## Item photos
+
+The app asks for camera access when you take a picture or scan an invitation.
+Photos are resized on the phone and saved as compressed JPEGs without camera
+EXIF metadata. The app uses temporary cache files during compression and
+keeps confirmed photos in its private database. It does not add pictures to
+your gallery. Cancelling the item discards the draft.
+
+Saving a photo on a shared list, or sharing a list that already has photos,
+shares those pictures with everyone who has the invitation. Check what is
+visible in the background before saving. Photo records and image fragments
+are encrypted separately and use the same public relay providers as the list.
+Relays can see traffic sizes, times and opaque identifiers. The app requests
+expiry after 21 days and refreshes current photos while sharing.
+
+Removing a photo on a shared list tells other compatible phones to remove
+their copy when they sync. Previously shared copies, backups and relay data
+cannot be remotely erased with certainty.
 
 ## Where your data can go
 

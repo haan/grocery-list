@@ -3,7 +3,16 @@
 Baseline: main commit 5edb48bd2bff1fd78e0700898604846c2b39aa8d. Work branch:
 cleanup/android-only. Audit date: 2026-11-06. No history rewrite or main merge.
 
-## Settings simplification (current phase)
+## Shopping-list photos (2026-12-19)
+
+The user tested the photo feature on two physical phones and confirmed that
+it worked correctly on both. This completes device acceptance for item photos.
+
+All 561 tests in 54 suites passed. In a separate live relay test, a receiving
+client started after the sender disconnected and reconstructed an 80 KiB
+synthetic JPEG byte for byte. Both Android builds completed successfully.
+
+## Settings simplification
 
 Branch `ui/settings-footer`: Updates has one button with progress, result and
 retry labels instead of explanatory paragraphs or an update ID. The development

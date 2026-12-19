@@ -11,9 +11,21 @@ This is an independent app maintained in
 ## Using the app
 
 The app opens directly into your shopping list. Add items from the searchable
-catalog or enter a custom name, then set quantity, aisle, and an optional note.
+catalog or enter a custom name, then set quantity, aisle, an optional note and
+one optional photo.
 Manage aisles in Settings; explicit aisle corrections are remembered for future
 additions and shared with the list. Recent suggestions stay on your phone.
+
+Choose **Add photo** in the item details to open the camera. Retake the picture
+or choose **Use photo**, then save the item. On the shopping list, tap the
+picture icon beside the pencil to view it full screen. Close or Android Back
+returns to the list. Edit the item to replace or remove the photo. Photos stay
+with that item and never become catalog or Recent suggestions.
+
+Shared photos download automatically and stay available offline. The item
+can arrive first. Retry from the viewer if the picture is still missing.
+Both phones need a photo-capable APK to view photos. Older versions can
+continue editing the list. Delivery depends on public relay availability.
 
 Settings offers appearance, language, sharing, aisle management, updates, and
 version information. Interface language can follow Android or be set to English

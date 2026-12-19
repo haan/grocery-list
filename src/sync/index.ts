@@ -3,6 +3,7 @@ import type { GroceryList } from '../data/list';
 import { authorSeed, channelId, seal, open } from './crypto';
 import { logEvent, logWarn } from '../feedback/log';
 import { DropBoxTransport } from './transport';
+import { PhotoSync, type PhotoTransport } from './photos';
 import {
   markConnected,
   markDelivered,
@@ -22,7 +23,7 @@ const HELLO_DEBOUNCE_MS = 3000;
 /** The slice of DropBoxTransport the engine drives. Named so a test can inject
  *  a fake (see __setTransportFactory) — the production transport is created and
  *  torn down entirely inside this module, so the wiring is otherwise unreachable. */
-export interface EngineTransport {
+export interface EngineTransport extends Partial<PhotoTransport> {
   start(): void;
   /** Live only (forwarded to peers listening now, stored nowhere). */
   publish(ciphertext: string): void;
@@ -64,6 +65,7 @@ export function __setTransportFactory(factory: TransportFactory): () => void {
 
 interface Channel {
   transport: EngineTransport;
+  photos?: PhotoSync;
   lastSent: string;
   timer: ReturnType<typeof setTimeout> | null;
   lastHelloAt: number;
@@ -104,6 +106,7 @@ function ensureChannel(secret: string, deviceSalt: string): Channel {
         relays: openRelays,
       });
       markConnected(secret, openRelays > 0);
+      ch?.photos?.connect(openRelays > 0);
     },
     (delivered) => {
       if (!active()) return;
@@ -121,6 +124,12 @@ function ensureChannel(secret: string, deviceSalt: string): Channel {
     authorSeed(secret, deviceSalt)
   );
   ch = { transport, lastSent: '', timer: null, lastHelloAt: 0 };
+  if (transport.watchPhotos && transport.publishPhoto) {
+    ch.photos = new PhotoSync(secret, {
+      watchPhotos: transport.watchPhotos.bind(transport),
+      publishPhoto: transport.publishPhoto.bind(transport),
+    });
+  }
   channels.set(secret, ch);
   transport.start();
   return ch;
@@ -240,6 +249,7 @@ function publish(secret: string, list: GroceryList): void {
  *  "resync" affordance): push our state and ask peers for theirs. */
 export function resyncNow(secret: string): void {
   onReconnect(secret);
+  channels.get(secret)?.photos?.retry();
 }
 
 function reconcile(lists: GroceryList[]): void {
@@ -250,6 +260,7 @@ function reconcile(lists: GroceryList[]): void {
     if (!secret) continue;
     live.add(secret);
     publish(secret, l);
+    channels.get(secret)?.photos?.update();
   }
   // Close channels for lists that are gone / no longer shared.
   for (const [secret, ch] of channels) {
@@ -257,6 +268,7 @@ function reconcile(lists: GroceryList[]): void {
       if (ch.timer) {
         clearTimeout(ch.timer);
       }
+      ch.photos?.close();
       ch.transport.close();
       channels.delete(secret);
       dropStatus(secret);
@@ -268,7 +280,13 @@ function reconcile(lists: GroceryList[]): void {
 export function startSyncEngine(): void {
   if (unsub) return;
   reconcile(useListsStore.getState().lists);
-  unsub = useListsStore.subscribe((state) => reconcile(state.lists));
+  unsub = useListsStore.subscribe((state, previous) => {
+    if (state.lists !== previous.lists || state.transitioning !== previous.transitioning ||
+        state.pendingJoin !== previous.pendingJoin) reconcile(state.lists);
+    else if (state.photos !== previous.photos) {
+      for (const ch of channels.values()) ch.photos?.update();
+    }
+  });
 }
 
 /** Push current state immediately on every channel, skipping the debounce.
@@ -283,6 +301,7 @@ export function flushSyncEngine(): void {
       ch.timer = null;
     }
     forcePublish(secret);
+    ch?.photos?.flush();
   }
 }
 
@@ -296,6 +315,7 @@ export function stopSyncEngine(): void {
     if (ch.timer) {
       clearTimeout(ch.timer);
     }
+    ch.photos?.close();
     ch.transport.close();
   }
   channels.clear();

@@ -1,4 +1,5 @@
 jest.mock('../db', () => ({
+  loadPhotos: jest.fn(async () => []),
   loadAllLists: jest.fn(async () => []), saveList: jest.fn(async () => {}),
   getAppSetting: jest.fn(async () => null), getSyncMeta: jest.fn(async () => null),
   setSyncMeta: jest.fn(async () => {}), recordHistory: jest.fn(async () => {}),

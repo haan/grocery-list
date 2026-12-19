@@ -109,6 +109,9 @@ export class DropBoxTransport {
   private priv: Uint8Array;
   private pub: string;
   private subId: string;
+  private photoSlots = new Set<string>();
+  private photoReceiver?: (slot: string, ciphertext: string) => void;
+  private photoAcks = new Map<string, () => void>();
 
   /**
    * @param onMessage  delivers each peer ciphertext (already deduped; never
@@ -156,6 +159,7 @@ export class DropBoxTransport {
     }
     this.sockets.push(ws);
     ws.onopen = () => {
+      if (this.closed) return;
       const now = Math.floor(Date.now() / 1000);
       ws.send(
         JSON.stringify([
@@ -170,6 +174,7 @@ export class DropBoxTransport {
           },
         ])
       );
+      this.requestPhotos(ws, 0);
       const wasOffline = this.openSockets.size === 0;
       this.openSockets.add(ws);
       this.onStatus?.(this.openSockets.size);
@@ -192,6 +197,7 @@ export class DropBoxTransport {
   }
 
   private onWire(data: string): void {
+    if (this.closed) return;
     let msg: unknown;
     try {
       msg = JSON.parse(data);
@@ -199,6 +205,12 @@ export class DropBoxTransport {
       return;
     }
     if (!Array.isArray(msg)) return;
+    if (msg[0] === 'OK' && msg[2] === true && this.photoAcks.has(msg[1])) {
+      const accepted = this.photoAcks.get(msg[1]);
+      this.photoAcks.delete(msg[1]);
+      accepted?.();
+      return;
+    }
     // NIP-20 command result for one of our publishes. One acceptance anywhere
     // means the swarm carried it; a rejection from EVERY open relay means the
     // publish silently failed (rate limit, max event size, …) — ignoring that
@@ -224,12 +236,21 @@ export class DropBoxTransport {
     if (msg[0] !== 'EVENT') return;
     const ev = msg[2] as NostrEvent | undefined;
     if (!ev || (ev.kind !== LIVE_KIND && ev.kind !== STORED_KIND)) return;
+    if (!Array.isArray(ev.tags) || typeof ev.content !== 'string') return;
+    if (typeof msg[1] === 'string' && msg[1].startsWith(this.subId + '-p')) {
+      const slot = ev.tags.find(t => Array.isArray(t) && t[0] === 'd')?.[1];
+      if (slot && ev.kind === STORED_KIND && this.photoSlots.has(slot) && ev.content.length < 40_000 &&
+          ev.created_at >= Math.floor(Date.now() / 1000) - STORED_WINDOW_S) {
+        this.photoReceiver?.(slot, ev.content);
+      }
+      return;
+    }
     // Our own stored slot comes back on every cold start (the relay replays
     // it, and a fresh run has forgotten the event id). It is ours by author,
     // so it is never "something the partner said".
     if (ev.pubkey === this.pub) return;
     if (this.seen.has(ev.id) || this.mine.has(ev.id)) return;
-    const tagged = ev.tags?.some((t) => t[0] === 't' && t[1] === this.channel);
+    const tagged = ev.tags.some((t) => Array.isArray(t) && t[0] === 't' && t[1] === this.channel);
     if (!tagged) return;
     this.seen.add(ev.id);
     if (this.seen.size > 500) this.seen = new Set();
@@ -251,7 +272,33 @@ export class DropBoxTransport {
     this.send(STORED_KIND, [['d', d], ['t', this.channel]], ciphertext, d);
   }
 
-  private send(kind: number, tags: string[][], ciphertext: string, stampKey: string): void {
+  // Separate #d subscriptions on the existing sockets. No list #t tag, so
+  // photo traffic cannot displace a list in the 16-deposit replay window.
+  watchPhotos(slots: string[], receive: (slot: string, ciphertext: string) => void): void {
+    const oldSize = this.photoSlots.size;
+    this.photoSlots = new Set(slots);
+    this.photoReceiver = receive;
+    for (const ws of this.openSockets) this.requestPhotos(ws, oldSize);
+  }
+
+  private requestPhotos(ws: WebSocket, oldSize: number) {
+    const slots = [...this.photoSlots];
+    for (let i = 0; i < Math.max(oldSize, slots.length); i += 32) {
+      const id = this.subId + '-p' + i;
+      const request = i >= slots.length ? ['CLOSE', id] : ['REQ', id, {
+        kinds: [STORED_KIND], '#d': slots.slice(i, i + 32),
+        since: Math.floor(Date.now() / 1000) - STORED_WINDOW_S, limit: 256,
+      }];
+      try { ws.send(JSON.stringify(request)); } catch { /* retry on reconnect */ }
+    }
+  }
+
+  publishPhoto(slot: string, ciphertext: string, accepted: () => void): void {
+    const expiry = Math.floor(Date.now() / 1000) + STORED_WINDOW_S;
+    this.send(STORED_KIND, [['d', slot], ['expiration', String(expiry)]], ciphertext, slot, accepted);
+  }
+
+  private send(kind: number, tags: string[][], ciphertext: string, stampKey: string, photoAck?: () => void): void {
     if (this.closed) return;
     const created_at = Math.max(
       Math.floor(Date.now() / 1000),
@@ -262,7 +309,10 @@ export class DropBoxTransport {
     const idBytes = sha256(utf8ToBytes(serial));
     const id = bytesToHex(idBytes);
     const sig = bytesToHex(schnorr.sign(idBytes, this.priv));
-    this.mine.add(id);
+    if (photoAck) {
+      if (this.photoAcks.size >= 256) this.photoAcks.delete(this.photoAcks.keys().next().value!);
+      this.photoAcks.set(id, photoAck);
+    } else this.mine.add(id);
     if (this.mine.size > 200) {
       this.mine = new Set([id]);
       this.ackState.clear();
@@ -288,7 +338,7 @@ export class DropBoxTransport {
         }
       }
     }
-    if (kind === STORED_KIND) {
+    if (kind === STORED_KIND && !photoAck) {
       this.latestStored.set(stampKey, id);
       this.ackState.set(id, { ok: false, rejects: 0, sent: Math.max(1, sent), slot: stampKey });
     }
@@ -296,6 +346,9 @@ export class DropBoxTransport {
 
   close(): void {
     this.closed = true;
+    this.photoAcks.clear();
+    this.photoSlots.clear();
+    this.photoReceiver = undefined;
     for (const ws of this.sockets) {
       try {
         ws.close();

@@ -1,9 +1,12 @@
 jest.mock('../db', () => ({
+  forgetPhoto: jest.fn(async () => {}), savePhoto: jest.fn(async () => {}),
   saveList: jest.fn(async () => {}), recordHistory: jest.fn(async () => {}),
 }));
 import { useListsStore } from '../lists';
 import { useAccountStore } from '../account';
-import { saveList } from '../db';
+import { saveList, forgetPhoto } from '../db';
+import { makePhoto, photoWins, validJpeg } from '../../data/photo';
+import { tinyPhoto, photoOfSize } from '../../../qa/photoFixture';
 import { makeList, makeItem } from '../../data/list';
 import { createItemDraft, renameDraft, validQuantity, type ItemDraft } from '../../data/itemDraft';
 import { learnedCategory, preferenceKey } from '../../data/aislePreferences';
@@ -14,9 +17,69 @@ const list = () => store().lists[0];
 const draft = (name = 'Plastiktut') => createItemDraft(list(), { name });
 const save = (d: ItemDraft) => store().saveItemDraft(d);
 beforeEach(() => {
-  useListsStore.setState({ lists: [makeList()], hydrated: true, pendingJoin: false, transitioning: false });
+  useListsStore.setState({ lists: [makeList()], photos: new Map(), hydrated: true, pendingJoin: false, transitioning: false });
   useAccountStore.setState({ history: [], hydrated: true });
   jest.clearAllMocks();
+});
+
+test('a photo survives re-add and Undo but is never associated by name or retained in Recent', () => {
+  jest.useFakeTimers();
+  try {
+    save({ ...draft(), photo: tinyPhoto });
+    const item = list().items[0], id = list().id;
+    expect(store().photos.get(item.id)?.data).toBe(tinyPhoto);
+    expect(JSON.stringify(useAccountStore.getState().history)).not.toContain(tinyPhoto);
+    store().setChecked(id, item.id, true);
+    save(draft());
+    expect(store().photos.get(item.id)?.data).toBe(tinyPhoto);
+    store().setChecked(id, item.id, true);
+    const cleared = store().clearChecked(id);
+    jest.advanceTimersByTime(4500);
+    store().restoreItems(id, cleared);
+    jest.advanceTimersByTime(15000);
+    expect(store().photos.get(item.id)?.data).toBe(tinyPhoto);
+    store().deleteItem(id, item.id);
+    save(draft());
+    const added = list().items.find(i => !i.deletedAt)!;
+    expect(store().photos.has(added.id)).toBe(false);
+    jest.advanceTimersByTime(15000);
+    expect(store().photos.size).toBe(0);
+    expect(forgetPhoto).toHaveBeenCalledWith(id, item.id);
+  } finally { jest.useRealTimers(); }
+});
+
+test('photo conflicts are independent from content, checks and stale drafts', () => {
+  save({ ...draft(), photo: tinyPhoto });
+  const original = list().items[0], id = original.id;
+  const first = store().photos.get(id)!;
+  const stale = draft();
+  const secret = 'disposable';
+  useListsStore.setState({ lists: [{ ...list(), shareIdentity: { secret, createdAt: 1 } }] });
+  const replacement = makePhoto(id, first.updatedAt + 500, photoOfSize(1200));
+  store().receivePhoto(secret, replacement);
+  save({ ...stale, quantity: '3' });
+  expect(store().photos.get(id)).toBe(replacement);
+  const before = list().items[0];
+  save({ ...draft(), photo: null });
+  const removal = store().photos.get(id)!;
+  expect(removal.updatedAt).toBeGreaterThan(replacement.updatedAt);
+  expect(list().items[0]).toEqual(before);
+  expect(photoWins({ ...replacement, updatedAt: removal.updatedAt }, removal)).toBe(false);
+  expect(photoWins({ ...removal, updatedAt: replacement.updatedAt }, replacement)).toBe(true);
+  store().receivePhoto(secret, replacement);
+  expect(store().photos.get(id)).toBe(removal);
+});
+
+test('the JPEG boundary rejects oversized dimensions, EXIF and non-images', () => {
+  const jpeg = Buffer.from(tinyPhoto, 'base64');
+  const frame = jpeg.indexOf(Buffer.from([255, 192]));
+  expect(validJpeg(jpeg)).toBe(true);
+  jpeg.writeUInt16BE(4096, frame + 5);
+  expect(validJpeg(jpeg)).toBe(false);
+  jpeg.writeUInt16BE(1, frame + 5);
+  jpeg[3] = 225;
+  expect(validJpeg(jpeg)).toBe(false);
+  expect(validJpeg(Buffer.from('text'))).toBe(false);
 });
 
 test('complete custom item and learning publish and persist as one list update', () => {
