@@ -1,7 +1,7 @@
 /** Shared editor: edits stay local until Save; closing discards the draft. */
 
 import React from 'react';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { View, Text, Pressable } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { tinyPhoto } from '../../../qa/photoFixture';
@@ -18,7 +18,7 @@ jest.mock('expo-camera', () => {
     CameraView: React.forwardRef((props: any, ref: any) => {
       React.useImperativeHandle(ref, () => ({ takePictureAsync: mockCamera.capture }));
       React.useEffect(() => { props.onCameraReady(); }, []);
-      return React.createElement(View, { accessibilityLabel: 'Live camera' });
+      return React.createElement(View, { accessibilityLabel: 'Live camera', animateShutter: props.animateShutter });
     }),
   };
 });
@@ -119,7 +119,10 @@ async function openEditor(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('useItemEditor', () => {
-  beforeEach(() => seed());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    seed();
+  });
 
   it('previews, retakes, edits and removes a photo only on Save', async () => {
     mockCamera.capture.mockImplementation(async () => ({ width: 960, height: 1280, release: jest.fn() }));
@@ -132,10 +135,12 @@ describe('useItemEditor', () => {
     await openEditor(user);
     await tap('Increase');
     await tap('Add photo');
+    expect(screen.getByLabelText('Live camera').props.animateShutter).toBe(false);
     await tap('Take photo');
     expect(mockCamera.resize).toHaveBeenCalledWith({ height: 1024 });
     expect(mockCamera.remove).toHaveBeenCalledTimes(2);
     await tap('Retake');
+    expect(screen.getByLabelText('Live camera').props.animateShutter).toBe(false);
     await tap('Take photo');
     await tap('Use photo');
     expect(current()).toBeUndefined();
@@ -156,6 +161,28 @@ describe('useItemEditor', () => {
     await tap('Save');
     expect(current()?.digest).toBeNull();
     expect(current()?.data).toBeUndefined();
+  });
+
+  it('lets the user retry a failed preview without losing the item draft', async () => {
+    mockCamera.capture.mockImplementation(async () => ({ width: 960, height: 1280, release: jest.fn() }));
+    mockCamera.save.mockResolvedValue({ base64: tinyPhoto, uri: 'cache://small' });
+    const user = userEvent.setup({ delay: 0 });
+    await render(wrap(<Harness />));
+    const tap = (name: string) => user.press(screen.getByRole('button', { name }));
+    await openEditor(user);
+    await tap('Increase');
+    await tap('Add photo');
+    await tap('Take photo');
+    await fireEvent(screen.getByLabelText('Photo preview'), 'error');
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Use photo' })).toBeNull();
+    await tap('Retry');
+    await tap('Take photo');
+    await tap('Use photo');
+    expect(useListsStore.getState().photos.get(ITEM_ID)).toBeUndefined();
+    await tap('Save');
+    expect(curItem().quantity).toBe(3);
+    expect(useListsStore.getState().photos.get(ITEM_ID)?.data).toBe(tinyPhoto);
   });
 
   it('recovers from denied camera access without losing the item draft', async () => {

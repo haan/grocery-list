@@ -85,7 +85,8 @@ export function PhotoCapture({ onCancel, onUse }: Props) {
       {action(t('common.cancel'), onCancel)}
     </View>
     {preview ? <>
-      <Image style={s.fill} source={{ uri: photoUri(preview) }} resizeMode="contain" accessibilityLabel={t('photo.preview')} />
+      <Image style={s.fill} source={{ uri: photoUri(preview) }} resizeMode="contain" accessibilityLabel={t('photo.preview')}
+        onError={() => { setPreview(undefined); setFailed(true); }} />
       <View style={s.actions}>
         {action(t('photo.retake'), () => setPreview(undefined))}
         {action(t('photo.use'), () => onUse(preview), true)}
@@ -101,7 +102,8 @@ export function PhotoCapture({ onCancel, onUse }: Props) {
           : action(t('settings.title'), () => { void Linking.openSettings().catch(() => setFailed(true)); }, true)}
       </View> : <>
         <View style={s.center}>
-          {active && <CameraView style={s.camera} facing="back" pictureSize="1280x960"
+          {/* Switching to the preview mid-shutter could leave Expo's white overlay on the Android window. */}
+          {active && <CameraView style={s.camera} facing="back" pictureSize="1280x960" animateShutter={false}
             ref={camera} onCameraReady={() => setReady(true)} onMountError={() => setFailed(true)} />}
         </View>
         <View style={s.actions}>
